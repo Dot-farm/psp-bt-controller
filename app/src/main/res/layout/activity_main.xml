@@ -113,6 +113,21 @@
             android:layout_marginBottom="6dp" />
 
         <Button
+            android:id="@+id/btnScanPcQr"
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:layout_marginBottom="5dp"
+            android:background="@drawable/control_button"
+            android:text="SCAN WINDOWS QR"
+            android:textColor="#EAF0F8"
+            android:textStyle="bold"
+            android:textSize="9sp"
+            android:letterSpacing="0.04"
+            android:minHeight="0dp"
+            android:minWidth="0dp"
+            android:stateListAnimator="@null" />
+
+        <Button
             android:id="@+id/btnConnectPc"
             android:layout_width="match_parent"
             android:layout_height="36dp"
