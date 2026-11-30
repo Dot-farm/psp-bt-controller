@@ -21,3 +21,9 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Windows desktop packaging
+windows-companion/.build-venv/
+windows-companion/build/
+windows-companion/dist/
+*.spec
