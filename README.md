@@ -29,7 +29,7 @@ This project has two separate ways to send controller input:
 
 ### Windows Wi-Fi mode
 
-The phone does not directly pretend to be an Xbox controller. Instead, it sends the state of its controls to a small receiver program on the PC. That receiver translates the information into virtual Xbox 360 controller input.
+The phone does not directly pretend to be an Xbox controller. Instead, it sends the state of its controls over the local network to the Windows Companion desktop app. The companion translates the information into virtual Xbox 360 controller input. The desktop app displays a QR code so the Android app can read the PC address and temporary pairing PIN without manual typing.
 
 ```text
 Android phone
@@ -129,10 +129,10 @@ The two modes have different requirements. Follow only the setup instructions fo
 ### Windows Wi-Fi mode
 
 - Windows 10 or Windows 11.
-- Python 3.10 or newer.
-- The Python package listed in `windows-companion/requirements.txt` (`vgamepad`).
-- A compatible ViGEmBus virtual gamepad driver installation.
+- The standalone Windows Companion executable, downloaded from the repository's GitHub Actions artifact.
+- A compatible ViGEmBus virtual gamepad driver installation (one-time Windows system requirement).
 - Phone and PC connected to the same trusted local Wi-Fi network.
+- Python 3.11 only if you are building the Windows executable from source.
 
 ## Build and install the Android app
 
@@ -168,20 +168,19 @@ A successful CI build confirms that the project compiled. It does not prove that
 
 ## Set up the Windows companion
 
-The Windows receiver is in the `windows-companion/` directory. It listens for controller messages from the Android app and creates virtual Xbox controller input.
+The Windows Companion is in the `windows-companion/` directory. It listens for controller messages from the Android app and creates virtual Xbox controller input.
 
 For the complete Windows installation and connection walkthrough, see **[Windows companion setup](windows-companion/README.md)**.
 
 Quick overview:
 
-1. Install Python and the required virtual gamepad driver.
-2. Open Command Prompt or PowerShell in `windows-companion/`.
-3. Create a Python virtual environment and install the requirements.
-4. Start `receiver.py`.
-5. Note the PC's active Wi-Fi IPv4 address and the six-digit PIN printed by the receiver.
-6. Enter both values in the Android app and connect.
+1. Download and extract the **PSP-BT-Gamepad-Windows** artifact from a successful GitHub Actions run.
+2. Install a compatible Windows virtual gamepad driver once, if it is not already installed.
+3. Open `PSP-BT-Gamepad.exe`.
+4. Open PSP BT Gamepad on Android and tap **Scan Windows QR**.
+5. Scan the QR code shown by the Windows app.
 
-Keep the receiver terminal open while playing. The detailed guide explains each command and how to troubleshoot connection problems.
+The executable bundles Python and its application packages. You do not need to install Python or use Command Prompt for normal use. Keep the Windows Companion open while playing.
 
 ## Connect to PPSSPP
 
@@ -265,9 +264,11 @@ The Windows virtual controller uses `vgamepad` with ViGEmBus. The upstream ViGEm
 │           ├── drawable/       # Controller backgrounds and button states
 │           └── layout/         # Landscape controller layout
 ├── windows-companion/
+│   ├── desktop_app.py          # QR-enabled Windows desktop interface
 │   ├── receiver.py             # UDP receiver and virtual Xbox gamepad
 │   ├── requirements.txt
-│   └── README.md               # Detailed Windows setup guide
+│   ├── build_windows.bat       # Build a standalone Windows executable
+│   └── README.md               # Windows companion setup guide
 ├── .github/workflows/build.yml # Android build and Python syntax check
 ├── build.gradle
 ├── settings.gradle
@@ -281,7 +282,8 @@ The GitHub Actions workflow:
 1. Sets up JDK 17 and the Android SDK.
 2. Runs Python bytecode compilation on `windows-companion/receiver.py`.
 3. Builds the Android debug APK.
-4. Uploads the APK as the `PSP-Controller-APK` workflow artifact.
+4. Builds the standalone Windows Companion executable on a Windows runner.
+5. Uploads the APK as `PSP-Controller-APK` and the desktop app as `PSP-BT-Gamepad-Windows` workflow artifacts.
 
 For a local Python syntax check from the repository root:
 
