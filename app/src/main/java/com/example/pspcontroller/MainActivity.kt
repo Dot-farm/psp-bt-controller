@@ -18,6 +18,7 @@ import android.widget.Toast
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import com.google.zxing.integration.android.IntentIntegrator
 import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -118,6 +119,15 @@ class MainActivity : AppCompatActivity() {
             } else {
                 connectPc()
             }
+        }
+
+        findViewById<Button>(R.id.btnScanPcQr).setOnClickListener {
+            IntentIntegrator(this)
+                .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                .setPrompt("Scan the QR code shown by PSP BT Gamepad on Windows")
+                .setBeepEnabled(false)
+                .setOrientationLocked(false)
+                .initiateScan()
         }
     }
 
@@ -410,6 +420,40 @@ class MainActivity : AppCompatActivity() {
             analogY
         )
         hidDevice?.sendReport(device, 1, report)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val scan = IntentIntegrator.parseActivityResult(requestCode, resultCode, data) ?: return
+        val contents = scan.contents ?: return
+
+        try {
+            val payload = JSONObject(contents)
+            if (payload.optString("type") != "pspbt-connect") {
+                throw IllegalArgumentException("This is not a PSP BT Gamepad connection QR code")
+            }
+
+            val ip = payload.getString("ip").trim()
+            val pin = payload.getString("pin").trim()
+            val port = payload.optInt("port", pcPort)
+            if (port != pcPort) {
+                throw IllegalArgumentException("This companion uses an unsupported connection port")
+            }
+            if (pin.length != 6 || pin.any { !it.isDigit() }) {
+                throw IllegalArgumentException("The QR code contains an invalid pairing PIN")
+            }
+            InetAddress.getByName(ip)
+
+            findViewById<EditText>(R.id.inputPcIp).setText(ip)
+            findViewById<EditText>(R.id.inputPcPin).setText(pin)
+            connectPc()
+        } catch (error: Exception) {
+            Toast.makeText(
+                this,
+                "Could not read connection QR: ${error.message}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun connectPc() {
