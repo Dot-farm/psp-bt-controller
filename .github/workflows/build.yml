@@ -1,28 +1,24 @@
-name: Build Android APK
+name: Build Android APK and Windows Companion
 
 on:
   push:
-    branches: [ "main", "feature/windows-companion" ]
+    branches: [ "main", "feature/windows-companion", "feature/desktop-companion-qr" ]
   workflow_dispatch:
 
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
-
       - name: Check Windows companion Python syntax
-        run: python3 -m py_compile windows-companion/receiver.py
-
+        run: python3 -m py_compile windows-companion/receiver.py windows-companion/desktop_app.py
       - name: Build with Gradle
         run: |
           chmod +x gradlew || true
@@ -36,9 +32,29 @@ jobs:
             chmod +x gradlew
             ./gradlew assembleDebug
           fi
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: PSP-Controller-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+
+  windows-companion:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Build standalone Windows application
+        shell: pwsh
+        run: |
+          $env:VGAMEPAD_SKIP_VIGEMBUS_INSTALL = "true"
+          python -m pip install --upgrade pip
+          python -m pip install -r windows-companion/requirements.txt pyinstaller
+          pyinstaller --noconfirm --clean --onefile --windowed --name PSP-BT-Gamepad --distpath windows-companion/dist --workpath windows-companion/build --specpath windows-companion --collect-all vgamepad --collect-all qrcode --collect-all PIL windows-companion/desktop_app.py
+      - name: Upload Windows Companion
+        uses: actions/upload-artifact@v4
+        with:
+          name: PSP-BT-Gamepad-Windows
+          path: windows-companion/dist/PSP-BT-Gamepad.exe
