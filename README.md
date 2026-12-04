@@ -9,7 +9,7 @@ PSP BT Gamepad is a two-part controller project:
 
 The project also has a separate Bluetooth HID mode for Android devices that support it.
 
-> **Important project direction — QR pairing:** The intended finished experience is to open a Windows desktop companion, have it display a QR code, and scan that code from the Android app to connect automatically. **That QR-code workflow is not implemented yet.** The current Wi-Fi prototype still requires the PC's IPv4 address and a six-digit PIN to be entered manually. The current Windows companion is a Python receiver/launcher, not yet the finished graphical desktop application.
+> **Current connection flow:** Start the Windows desktop companion, click **Start Session**, then scan its QR code in the Android app. The app reads the PC address and short-lived pairing token and connects automatically over the local network.
 
 ## Table of contents
 
@@ -29,39 +29,41 @@ The project also has a separate Bluetooth HID mode for Android devices that supp
 - [Project structure](#project-structure)
 - [Development and testing](#development-and-testing)
 
-## What the finished experience should feel like
+## Connect with QR code
 
-The target user experience is deliberately simple:
+The intended one-scan experience is now implemented in this development branch:
 
-1. Start the PSP BT Gamepad desktop application on Windows.
-2. The Windows app starts its controller service and displays a QR code.
-3. Open PSP BT Gamepad on Android.
-4. Tap **Scan to connect** and point the phone camera at the QR code.
-5. The Android app reads the connection information and pairs with that Windows PC.
-6. The Windows app shows that the phone is connected.
-7. Open PPSSPP or another supported game and play.
+1. Start the Windows companion using `Start-Controller.bat`.
+2. Click **Start Session**. The desktop window finds the PC's local IPv4 address, starts the receiver and displays a QR code.
+3. Open PSP BT Gamepad on Android and tap **SCAN WINDOWS QR CODE**.
+4. Allow camera access and scan the code displayed on Windows.
+5. The Android app validates the QR payload and expiry, fills the connection details and sends the pairing request automatically.
+6. The Windows window updates its status when the phone connects.
+7. Open PPSSPP and select/map the virtual Xbox controller.
 
-The QR code should contain the information needed for a local connection, such as the PC's reachable network address, receiver port and a short-lived pairing token. The app should validate the data before attempting to connect. The code should not contain a permanent password or sensitive information.
+Both devices must be on the same reachable local network. The QR session contains a temporary token that expires after 15 minutes. Click **NEW QR** to replace the session, or **STOP** to end it.
 
-**This is the product goal, not the current implementation.** The current branch has the Wi-Fi transport and manual address/PIN connection. QR generation, QR scanning, automatic discovery and the polished Windows desktop interface remain development work.
+The old manual IP / PIN fields remain available as a fallback for the terminal receiver mode.
 
 ## What works today
 
 | Feature | Current status |
 |---|---|
 | Android on-screen controller | Implemented |
-| Windows Wi-Fi receiver | Implemented as a Python program |
-| Virtual Xbox 360 controller output | Implemented through vgamepad / ViGEmBus |
-| Manual PC IPv4 + six-digit PIN pairing | Implemented |
-| QR code displayed by Windows | Not implemented |
-| QR scanner in Android app | Not implemented |
-| Automatic connection from QR scan | Not implemented |
-| Full graphical Windows desktop app | Not implemented yet |
+| Windows desktop companion window | Implemented with Python Tkinter |
+| QR code generation on Windows | Implemented; contains local address, port, version and temporary token |
+| QR scanner in Android app | Implemented with the camera scanner |
+| Automatic connection after scanning | Implemented; still requires both devices to share a reachable network |
+| Temporary pairing token | Implemented; expires after 15 minutes |
+| Receiver / virtual Xbox 360 controller | Implemented through vgamepad / ViGEmBus |
+| Manual IPv4 + PIN fallback | Retained for terminal receiver mode |
 | Move, resize, save and reset Android controls | Implemented |
 | Bluetooth HID mode | Implemented where Android device support is available |
-| PPSSPP testing | User has reported testing the Wi-Fi prototype with PPSSPP; broader compatibility still needs testing |
+| PPSSPP testing | User has reported testing the earlier Wi-Fi prototype with PPSSPP; the new QR flow still needs end-to-end testing |
 
-A successful GitHub Actions build means the code compiled and the Python syntax check passed. It does not prove that every phone, PC, driver, network or game works correctly.
+The Windows app is currently a Python/Tkinter desktop window. It is not yet packaged as a standalone installer or executable, so Python and the project requirements must be installed first.
+
+A successful GitHub Actions build confirms compilation and Python syntax checks. It does not prove that QR scanning, local network routing, the virtual driver or every game works on every device.
 
 ## How the current Wi-Fi prototype works
 
@@ -92,41 +94,39 @@ Android phone                         Windows PC
 
 The phone sends the current state of its controls to the receiver. For example, when Cross is pressed, the Android app sends a message representing that button press. The receiver translates it into the matching Xbox controller button. When the button is released, the next state message tells the receiver to release it.
 
-The current prototype uses UDP port **26760**. The Windows receiver prints a six-digit PIN when it starts. You currently enter the PC's IPv4 address and that PIN in the Android app.
+The receiver uses UDP port **26760**. The desktop app creates a random temporary session token and embeds it with the PC's local IPv4 address and expiry time in the QR code. The Android app scans the code and sends the token automatically.
 
-### How the planned QR connection changes this
+### QR connection flow
 
-The QR code is intended to replace manual address and PIN entry. It does not replace the local Wi-Fi connection itself: the phone and PC will still need to be able to communicate over a reachable network.
+The QR code replaces manual address and PIN entry. It does not replace the local Wi-Fi connection itself: the phone and PC still need to be able to communicate directly over the network.
 
 ```text
-PLANNED EXPERIENCE
-
 Windows desktop app                     Android app
 ┌─────────────────────────┐             ┌──────────────────────┐
-│ Start receiver          │             │ Open scanner         │
-│ Find local network      │             │ Scan QR code         │
-│ Create temporary token  │             │ Validate QR data     │
-│ Display QR code         │◀── scan ────│ Connect automatically│
+│ Start session           │             │ Open QR scanner      │
+│ Find local IPv4 address │             │ Scan QR code         │
+│ Create temporary token  │◀── scan ────│ Validate + connect   │
+│ Display QR code         │             │ Send controller data │
 └────────────┬────────────┘             └──────────┬───────────┘
              │                                     │
              └──────────── local Wi-Fi ────────────┘
 ```
 
-The QR code should be generated dynamically when the Windows app starts. A stale code should stop working when its session expires or the receiver closes. The Windows app should also show connection state and provide a clear way to stop the session.
+Each session token expires after 15 minutes. **NEW QR** stops the previous receiver session and creates a new token and QR code. **STOP** ends the session. The receiver accepts one active phone at a time.
 
 ## Understand the important terms
 
 - **Android app:** The application installed on the phone. It displays the buttons and reads touches.
-- **Windows companion:** The program on the PC that receives controller input and creates a virtual gamepad. The current version is a Python receiver; the future goal is a proper desktop window with a QR code.
+- **Windows companion:** The program on the PC that receives controller input and creates a virtual gamepad. The current version is a Python/Tkinter desktop window that displays a QR code and runs the receiver.
 - **Local Wi-Fi network:** The network that allows the phone and PC to communicate. Both devices need to be on a network that permits device-to-device traffic.
-- **IPv4 address:** A local network address that identifies the PC. The current prototype needs this address entered manually.
+- **IPv4 address:** A local network address that identifies the PC. The Windows companion detects this address and includes it in the QR code.
 - **Port:** A numbered endpoint used by a program to receive network traffic. This project currently uses UDP port 26760.
 - **UDP:** A network protocol used to send small controller-state messages with low overhead.
-- **Python:** The programming language used by the current Windows receiver.
+- **Python:** The programming language used by the Windows companion.
 - **Virtual controller:** A software-created gamepad that Windows applications can detect as if a physical controller were connected.
 - **vgamepad:** The Python library used to send virtual Xbox controller input.
 - **ViGEmBus:** The Windows driver used by this prototype to expose the virtual controller.
-- **Pairing PIN:** A temporary six-digit code printed by the current receiver. The future QR workflow should make manual typing unnecessary.
+- **Pairing PIN:** A random, temporary value embedded in the Windows QR code. The Android app sends it automatically; it expires after 15 minutes.
 
 ## Choose a connection method
 
@@ -135,7 +135,7 @@ The QR code should be generated dynamically when the Windows app starts. A stale
 | Use the phone with a Windows PC over Wi-Fi | Windows Wi-Fi mode |
 | Use a virtual Xbox controller in PPSSPP on Windows | Windows Wi-Fi mode |
 | Connect directly to a compatible host over Bluetooth | Bluetooth HID mode |
-| Use the planned scan-a-QR-code setup | Not available yet; planned Windows companion feature |
+| Connect by scanning a Windows QR code | Windows Wi-Fi mode (implemented in this branch) |
 
 Wi-Fi mode and Bluetooth HID mode are separate connection paths. The Windows receiver is only needed for Wi-Fi mode.
 
@@ -156,7 +156,8 @@ Wi-Fi mode and Bluetooth HID mode are separate connection paths. The Windows rec
 - Windows 10 or Windows 11.
 - Python 3.10 or newer.
 - The files in `windows-companion/`.
-- The Python package in `windows-companion/requirements.txt`.
+- The Python packages in `windows-companion/requirements.txt` (`vgamepad` and `qrcode[pil]`).
+- Tkinter, which is included with most standard Windows Python installations.
 - A compatible ViGEmBus virtual gamepad driver installation.
 - A trusted local Wi-Fi network that allows the phone and PC to communicate.
 
@@ -193,49 +194,41 @@ app/build/outputs/apk/debug/app-debug.apk
 
 A CI artifact is a test build, not necessarily a signed production release.
 
-## Run the current Windows receiver
+## Run the Windows desktop companion
 
-The current Windows component is a Python receiver, not yet a graphical desktop application. The detailed walkthrough is in **[Windows companion setup](windows-companion/README.md)**.
+The desktop window is launched from the `windows-companion/` directory. The full walkthrough is in **[Windows companion setup](windows-companion/README.md)**.
 
-In short:
-
-1. Open the `windows-companion` folder in File Explorer.
-2. Open Command Prompt in that folder.
-3. Create a virtual environment:
+1. Install Python 3.10 or newer on Windows.
+2. Open the `windows-companion` folder in File Explorer.
+3. Click the address bar, type `cmd` and press Enter.
+4. Create a project environment:
 
    ```cmd
    py -m venv .venv
    ```
 
-4. Install the Python requirements:
+5. Install the requirements:
 
    ```cmd
-   .venv\Scripts\python.exe -m pip install -r requirements.txt
+   .venv\\Scripts\\python.exe -m pip install -r requirements.txt
    ```
 
-5. Start the receiver:
+6. Make sure a compatible ViGEmBus driver is installed for virtual Xbox controller output.
+7. Double-click `Start-Controller.bat`.
+8. In the Windows window, click **START SESSION**. A QR code and local address will appear.
+9. Keep the window open while playing. Use **NEW QR** to replace the pairing session or **STOP** to end it.
 
-   ```cmd
-   .venv\Scripts\python.exe receiver.py
-   ```
+If Windows Firewall asks, allow Python on **Private networks only**, and only on a network you trust. The phone and PC must be on the same reachable local network.
 
-6. Keep the terminal open. It displays the six-digit PIN.
-7. Run `ipconfig` in another Command Prompt window and find the IPv4 address of the active Wi-Fi adapter.
-8. In the Android app, enter that IPv4 address and the current PIN, then tap **Connect to PC**.
+## Connect to PPSSPP
 
-Do not enter the Default Gateway in place of the PC's IPv4 address. The Windows guide explains how to identify the correct adapter and what to do if the connection fails.
-
-## Connect the current prototype to PPSSPP
-
-This section is for Windows Wi-Fi mode.
-
-1. Start the Python receiver on Windows.
-2. Connect the Android app using the PC's IPv4 address and current PIN.
-3. Open PPSSPP on Windows.
-4. Open **Settings → Controls → Control mapping**. Menu wording can vary between versions.
-5. Select the virtual Xbox 360 controller if PPSSPP has not selected it automatically.
-6. Map the PSP controls to the corresponding controller buttons and analog stick.
-7. Test each control.
+1. Start the Windows companion and click **START SESSION**.
+2. On Android, tap **SCAN WINDOWS QR CODE** and scan the code shown in the desktop window.
+3. Wait for the Windows status to show that the phone connected.
+4. Open PPSSPP on Windows.
+5. Open **Settings → Controls → Control mapping**. Menu wording can vary between versions.
+6. Select the virtual Xbox 360 controller if PPSSPP has not selected it automatically.
+7. Map the PSP controls to the corresponding controller buttons and analog stick, then test them.
 
 The receiver maps the phone controls as follows:
 
@@ -283,24 +276,24 @@ Not every Android phone supports or exposes the Bluetooth HID Device profile. If
 
 | Problem | What to check |
 |---|---|
-| Phone cannot connect | Confirm the receiver is running, both devices are on the same reachable Wi-Fi network, the IPv4 address is correct and Windows Firewall permits Python on the trusted Private network. |
-| PIN rejected | Use the PIN printed by the currently running receiver. Restarting the receiver creates a new PIN. |
+| Phone cannot connect | Confirm the Windows session is running, both devices are on the same reachable Wi-Fi network and Windows Firewall permits Python on the trusted Private network. |
+| QR scan is rejected | Click NEW QR on Windows and scan the current code. A QR session expires after 15 minutes. |
 | Receiver will not start | Check Python, the virtual environment, installed requirements and the virtual gamepad driver. |
 | Windows does not show a virtual controller | Check the ViGEmBus installation and restart the receiver. A successful Python import alone does not prove the driver works. |
 | PPSSPP does not respond | Select the virtual Xbox controller in PPSSPP and map the controls manually. |
 | Controls stop responding | Keep the receiver running, check Wi-Fi stability and reconnect. The receiver releases all controls after 1.5 seconds without a valid state packet. |
-| PC address changed | Run `ipconfig` again and use the IPv4 address of the active Wi-Fi adapter. |
+| PC address changed | Stop the old session and click NEW QR so the desktop app can include the current network address. |
 | Bluetooth pairing is unavailable | The Android device may not support the Bluetooth HID Device profile. |
 
 ## Security and limitations
 
 - The current receiver listens on UDP port **26760** and binds to `0.0.0.0`.
-- The current six-digit PIN is a basic local-network pairing check, not encryption or strong authentication.
+- The QR contains a random temporary session token that expires after 15 minutes. It is a pairing check, not encryption or strong authentication.
 - Use the prototype only on a trusted private network.
 - Do not expose UDP port 26760 to the public internet or configure router port forwarding for it.
 - If Windows Firewall asks, allow Python on Private networks only, and only when you trust that network.
 - The receiver accepts one active phone at a time and releases all controls after 1.5 seconds without a valid state packet.
-- The current Wi-Fi implementation does not provide encrypted controller traffic.
+- Controller packets are sent over UDP without encryption. Use only a trusted private network; do not expose UDP port 26760 to the public internet.
 - Bluetooth HID support depends on the Android phone's hardware and firmware.
 - Compatibility and latency can vary by device, network, driver and game.
 - ViGEmBus is an archived/retired upstream project, so future fixes and compatibility are not guaranteed.
@@ -327,12 +320,12 @@ Not every Android phone supports or exposes the Bluetooth HID Device profile. If
 
 ## Development and testing
 
-The GitHub Actions workflow checks the Python receiver's syntax, builds the Android debug APK and uploads the APK artifact.
+The GitHub Actions workflow checks the Python receiver and desktop app syntax, builds the Android debug APK and uploads the APK artifact.
 
 Run the Python syntax check from the repository root:
 
 ```powershell
-python -m py_compile windows-companion/receiver.py
+python -m py_compile windows-companion/receiver.py windows-companion/desktop_app.py
 ```
 
 After installing the Windows requirements, check that vgamepad can be imported:
@@ -343,20 +336,15 @@ python -c "import vgamepad; print('vgamepad import OK')"
 
 These checks do not replace end-to-end testing on the actual Android phone, Windows PC, network and target emulator.
 
-### Next major development milestone: QR pairing and Windows desktop UI
+### Next development milestones
 
-The next major feature should turn the current receiver into a user-friendly Windows desktop companion:
+The first QR pairing implementation is in place. The next work should focus on reliability and distribution:
 
-- A normal application window with Start / Stop controls.
-- Automatic detection of a usable local network address.
-- A dynamically generated QR code containing the current connection details and temporary pairing token.
-- Android QR scanning and validation.
-- Automatic connection after scanning, with no manual IP or PIN typing.
-- Clear connected / disconnected status on both devices.
-- Expiration and invalidation of old QR sessions.
-- A safe way to handle network changes and reconnect.
-
-Until those features are implemented and tested, use the manual connection steps documented above.
+- Test the full QR scan and connection flow on the actual Android phone and Windows PC.
+- Package the Windows companion as a standalone `.exe` so users do not need to install Python manually.
+- Improve network selection and explain when the phone and PC are on isolated Wi-Fi networks.
+- Add clearer reconnect feedback and a more robust connected-device indicator.
+- Evaluate a maintained virtual gamepad driver alternative to the retired ViGEmBus project.
 
 ## License
 
