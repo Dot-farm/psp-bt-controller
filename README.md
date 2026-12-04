@@ -13,15 +13,15 @@ The project also has a separate Bluetooth HID mode for Android devices that supp
 
 ## Table of contents
 
-- [What the finished experience should feel like](#what-the-finished-experience-should-feel-like)
+- [Connect with QR code](#connect-with-qr-code)
 - [What works today](#what-works-today)
 - [How the current Wi-Fi prototype works](#how-the-current-wi-fi-prototype-works)
 - [Understand the important terms](#understand-the-important-terms)
 - [Choose a connection method](#choose-a-connection-method)
 - [Requirements](#requirements)
 - [Build and install the Android app](#build-and-install-the-android-app)
-- [Run the current Windows receiver](#run-the-current-windows-receiver)
-- [Connect the current prototype to PPSSPP](#connect-the-current-prototype-to-ppsspp)
+- [Run the Windows desktop companion](#run-the-windows-desktop-companion)
+- [Connect to PPSSPP](#connect-to-ppsspp)
 - [Customise the controller layout](#customise-the-controller-layout)
 - [Bluetooth HID mode](#bluetooth-hid-mode)
 - [Troubleshooting](#troubleshooting)
@@ -77,7 +77,7 @@ Android phone                         Windows PC
 │ PSP BT Gamepad       │             │ Python receiver         │
 │                      │   Local     │ receiver.py             │
 │ Buttons + D-pad      │── Wi-Fi ───▶│ UDP port 26760          │
-│ Analog stick         │             │ Checks PIN and input    │
+│ Analog stick         │             │ Checks session token    │
 └──────────────────────┘             └────────────┬────────────┘
                                                   │
                                                   ▼
@@ -126,7 +126,7 @@ Each session token expires after 15 minutes. **NEW QR** stops the previous recei
 - **Virtual controller:** A software-created gamepad that Windows applications can detect as if a physical controller were connected.
 - **vgamepad:** The Python library used to send virtual Xbox controller input.
 - **ViGEmBus:** The Windows driver used by this prototype to expose the virtual controller.
-- **Pairing PIN:** A random, temporary value embedded in the Windows QR code. The Android app sends it automatically; it expires after 15 minutes.
+- **Session token:** A random, temporary value embedded in the Windows QR code. The Android app sends it automatically; it expires after 15 minutes.
 
 ## Choose a connection method
 
@@ -293,7 +293,6 @@ Not every Android phone supports or exposes the Bluetooth HID Device profile. If
 - Do not expose UDP port 26760 to the public internet or configure router port forwarding for it.
 - If Windows Firewall asks, allow Python on Private networks only, and only when you trust that network.
 - The receiver accepts one active phone at a time and releases all controls after 1.5 seconds without a valid state packet.
-- Controller packets are sent over UDP without encryption. Use only a trusted private network; do not expose UDP port 26760 to the public internet.
 - Bluetooth HID support depends on the Android phone's hardware and firmware.
 - Compatibility and latency can vary by device, network, driver and game.
 - ViGEmBus is an archived/retired upstream project, so future fixes and compatibility are not guaranteed.
@@ -308,9 +307,10 @@ Not every Android phone supports or exposes the Bluetooth HID Device profile. If
 │       ├── java/                 # Android controller implementation
 │       └── res/                  # Controller layout and graphics
 ├── windows-companion/
-│   ├── receiver.py               # Current UDP receiver / virtual gamepad
+│   ├── receiver.py               # UDP receiver / virtual gamepad
+│   ├── desktop_app.py            # Windows desktop QR window
 │   ├── requirements.txt
-│   ├── Start-Controller.bat      # Windows receiver launcher
+│   ├── Start-Controller.bat      # Windows companion launcher
 │   └── README.md                 # Detailed Windows setup
 ├── .github/workflows/build.yml   # Python check and Android build
 ├── build.gradle
