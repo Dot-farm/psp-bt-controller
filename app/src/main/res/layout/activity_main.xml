@@ -81,6 +81,21 @@
             android:gravity="center"
             android:layout_marginBottom="5dp" />
 
+        <Button
+            android:id="@+id/btnScanPc"
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:background="@drawable/connect_button"
+            android:text="SCAN WINDOWS QR CODE"
+            android:textColor="#07111F"
+            android:textStyle="bold"
+            android:textSize="10sp"
+            android:letterSpacing="0.04"
+            android:minHeight="0dp"
+            android:minWidth="0dp"
+            android:stateListAnimator="@null"
+            android:layout_marginBottom="6dp" />
+
         <EditText
             android:id="@+id/inputPcIp"
             android:layout_width="match_parent"
@@ -101,9 +116,9 @@
             android:layout_width="match_parent"
             android:layout_height="35dp"
             android:background="@drawable/input_bg"
-            android:hint="6-digit PC PIN"
-            android:inputType="number"
-            android:maxLength="6"
+            android:hint="Pairing token or 6-digit PIN"
+            android:inputType="textNoSuggestions"
+            android:maxLength="80"
             android:singleLine="true"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"

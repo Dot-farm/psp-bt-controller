@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ "main", "feature/windows-companion" ]
+    branches: [ "main", "feature/windows-companion", "feature/qr-pairing-desktop" ]
   workflow_dispatch:
 
 jobs:
@@ -21,7 +21,7 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Check Windows companion Python syntax
-        run: python3 -m py_compile windows-companion/receiver.py
+        run: python3 -m py_compile windows-companion/receiver.py windows-companion/desktop_app.py
 
       - name: Build with Gradle
         run: |
