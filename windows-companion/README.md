@@ -1,54 +1,57 @@
-# PSP BT Gamepad — Windows companion setup
+# PSP BT Gamepad — Windows companion
 
-This guide explains how to prepare a Windows PC, start the companion receiver, connect the Android app and use the phone as a controller in PPSSPP.
+This guide explains how to run the **current Windows Wi-Fi receiver** and connect the Android controller app.
 
-You do **not** need to install the Android project or Android Studio on the Windows PC just to run the receiver. You need the Android app installed on your phone, plus the Windows companion files from this repository.
+> **Read this first — QR pairing is the planned experience, but is not available yet.** The finished product should be a Windows desktop app that displays a QR code. The Android app will scan that code and connect automatically. The current implementation is still a Python receiver in a terminal window. You must enter the PC's IPv4 address and the six-digit PIN manually in the Android app.
 
-## 1. Understand what the Windows companion does
+## 1. What the Windows companion does
 
-The Android app reads your touches on the on-screen controller. It sends the current button and analog-stick state over your local Wi-Fi network to this Windows program.
+The Android app reads touches on the on-screen gamepad. It sends the button and analog-stick state over your local Wi-Fi network to the Windows receiver.
 
-The Windows program is called `receiver.py`. It receives those messages and uses `vgamepad` to send input to a virtual Xbox 360 controller. Windows games and emulators that support XInput can then read that virtual controller.
+The receiver is `receiver.py`. It receives those messages and uses `vgamepad` to send input to a virtual Xbox 360 controller. Windows games and emulators that support this controller input can then use it.
 
 ```text
-Android phone
-  Controller app
-      |
-      | Wi-Fi: UDP port 26760
-      v
-Windows PC
-  receiver.py (Python)
-      |
-      | vgamepad
-      v
-Virtual Xbox 360 controller
-      |
-      v
-PPSSPP / compatible game
+Android phone                         Windows PC
+┌──────────────────────┐             ┌─────────────────────────┐
+│ PSP BT Gamepad       │             │ receiver.py             │
+│ Buttons + D-pad      │── Wi-Fi ───▶│ Python UDP receiver     │
+│ Analog stick         │             │ Port 26760              │
+└──────────────────────┘             └────────────┬────────────┘
+                                                  │
+                                                  ▼
+                                      ┌─────────────────────────┐
+                                      │ vgamepad + ViGEmBus     │
+                                      │ Virtual Xbox 360 pad    │
+                                      └────────────┬────────────┘
+                                                   │
+                                                   ▼
+                                      ┌─────────────────────────┐
+                                      │ PPSSPP / compatible app │
+                                      └─────────────────────────┘
 ```
 
-A few terms you'll see in this guide:
+### A few terms
 
-- **Python:** the programming language used to run the receiver.
-- **Virtual environment (`.venv`):** a separate Python environment for this project, so its installed packages do not interfere with other Python projects.
-- **vgamepad:** the Python package that sends button and joystick input to a virtual Xbox controller.
-- **ViGEmBus:** the Windows virtual gamepad driver that vgamepad depends on.
-- **IPv4 address:** the PC's local network address. The phone uses it to know which PC to contact.
-- **UDP port 26760:** the network endpoint where the receiver waits for controller messages.
-- **Pairing PIN:** a six-digit code printed by the receiver. The Android app must send the current code when it connects.
+- **Python:** The programming language used by the receiver.
+- **Virtual environment (`.venv`):** A separate Python setup for this project, keeping its packages separate from other projects.
+- **vgamepad:** The Python package that sends input to a virtual Xbox controller.
+- **ViGEmBus:** The Windows virtual gamepad driver used by this prototype.
+- **IPv4 address:** The PC's local network address. The phone needs it to contact the PC.
+- **UDP port 26760:** The network endpoint where the receiver listens for controller messages.
+- **Pairing PIN:** A six-digit code printed by the receiver. The phone must send the current code to pair.
 
 ## 2. What you need
 
-Before starting, make sure you have:
-
 - Windows 10 or Windows 11.
-- Python 3.10 or newer installed.
+- Python 3.10 or newer.
 - The `windows-companion` folder from this repository.
 - A compatible ViGEmBus virtual gamepad driver installation.
-- The Android PSP BT Gamepad app installed on your phone.
-- Your phone and PC connected to the same trusted Wi-Fi network.
+- The PSP BT Gamepad Android app installed on your phone.
+- Phone and PC connected to the same trusted Wi-Fi network, with device-to-device traffic allowed.
 
-### Check that Python is installed
+You do **not** need Android Studio on the Windows PC just to run the receiver.
+
+### Check Python
 
 1. Open **Command Prompt**.
 2. Run:
@@ -57,75 +60,60 @@ Before starting, make sure you have:
    py --version
    ```
 
-3. You should see a Python version printed.
+3. You should see a Python version.
 
-If Windows says that `py` is not recognised, Python may not be installed or the Python launcher may not be available. Install Python from its official distribution and reopen Command Prompt before continuing.
+If Windows says `py` is not recognised, install Python from its official distribution, then reopen Command Prompt.
 
-## 3. Open the correct folder in Command Prompt
+## 3. Open Command Prompt in the right folder
 
-The commands in this guide must be run from the `windows-companion` directory, because that is where `receiver.py` and `requirements.txt` are located.
-
-An easy way to open Command Prompt in the correct folder:
+The commands below must run from the `windows-companion` directory, where `receiver.py` and `requirements.txt` are located.
 
 1. Open the repository folder in File Explorer.
 2. Open the `windows-companion` folder.
 3. Click the File Explorer address bar.
 4. Type `cmd` and press Enter.
+5. Run `dir` and check that `receiver.py` and `requirements.txt` appear.
 
-A Command Prompt window should open with `windows-companion` as its current directory.
+## 4. Create the Python environment and install requirements
 
-You can check by running:
-
-```cmd
-dir
-```
-
-You should see files such as `receiver.py` and `requirements.txt`.
-
-## 4. Create the project's Python environment
-
-Run:
+Create the environment once:
 
 ```cmd
 py -m venv .venv
 ```
 
-This creates a folder named `.venv`. It contains a project-specific Python environment. You normally only need to create it once.
-
-Next, install the Python package required by the receiver:
+Install the project's Python requirement:
 
 ```cmd
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-The requirements file lists `vgamepad`. Pip downloads and installs it into this project's `.venv` environment.
+This installs the `vgamepad` package into the project's local environment.
 
-### If the vgamepad installer tries to install ViGEmBus
+### If the installer tries to install ViGEmBus
 
-Only if a compatible ViGEmBus driver is **already installed** and you need to skip the package's bundled driver-install step, use these commands in **Command Prompt**:
+Only if a compatible ViGEmBus driver is already installed and you need to skip the package's bundled driver-install step, run:
 
 ```cmd
 set VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-The `set` command applies to the current Command Prompt window. It tells the package installer to skip its bundled driver-install step; it does not install the driver for you.
+This environment variable skips the package's bundled driver-install step; it does not install the driver for you. Do not use it as a substitute for a required driver, and do not bypass Windows driver-security controls.
 
-Do not use this option as a substitute for the required driver. Do not download drivers from unofficial sites or bypass Windows driver-security controls.
-
-> **Driver status:** ViGEmBus is an archived and retired upstream project. Future compatibility and fixes are not guaranteed. Treat this as a prototype dependency.
+> **Driver note:** ViGEmBus is archived/retired upstream. Future compatibility and fixes are not guaranteed. Treat this as a prototype dependency.
 
 ## 5. Start the receiver
 
-In the same Command Prompt window and folder, run:
+Run this command from the `windows-companion` directory:
 
 ```cmd
 .venv\Scripts\python.exe receiver.py
 ```
 
-You can also double-click `Start-Controller.bat` after completing the setup, if that file is present in your copy of the folder.
+You can also double-click `Start-Controller.bat` after setup.
 
-When the receiver starts, it prints information similar to:
+The terminal should display a message similar to:
 
 ```text
 PSP BT Gamepad receiver listening on UDP 26760
@@ -133,23 +121,23 @@ Enter this pairing PIN in the Android app: 123456
 Keep this window open. Press Ctrl+C to stop.
 ```
 
-The PIN shown on your computer will be different. **Use the PIN displayed by your receiver, not the example PIN in this guide.**
+The PIN above is only an example. Your receiver generates its own six-digit PIN. Use the one shown in your terminal.
 
 Keep this window open while playing. Closing it or pressing Ctrl+C stops the receiver.
 
-## 6. Find your PC's IPv4 address
+## 6. Find the PC's IPv4 address
 
-The Android app needs your PC's local IPv4 address so it knows where to send controller messages.
+The current Android app needs the PC's local IPv4 address.
 
-1. Open Command Prompt on the PC.
+1. Open a **second** Command Prompt window.
 2. Run:
 
    ```cmd
    ipconfig
    ```
 
-3. Find the section for the network adapter currently connected to your Wi-Fi.
-4. Look for **IPv4 Address**.
+3. Find the section for the network adapter connected to your Wi-Fi.
+4. Find the line labelled **IPv4 Address**.
 
 Example:
 
@@ -160,49 +148,43 @@ Wireless LAN adapter Wi-Fi:
    Default Gateway . . . . . . . . . : 192.168.1.1
 ```
 
-In this example, the PC's IPv4 address is `192.168.1.25`. The Default Gateway is the router's address, so do **not** enter that instead.
+In this example, use `192.168.1.25`. Do not use the Default Gateway; that is the router's address.
 
-Your address will probably be different. Enter the IPv4 address shown on your own PC.
+Your PC's address will likely be different. If several adapters appear, choose the active Wi-Fi adapter connected to the same network as your phone.
 
-If you see several network adapters, use the one that is actually connected to the same Wi-Fi network as your phone. Do not use an address belonging to a disconnected adapter or a virtual network adapter.
+## 7. Connect the Android app
 
-## 7. Connect the Android app to Windows
+Before connecting, make sure:
 
-Before connecting, check all of the following:
-
-- The receiver is still running on Windows.
-- The phone and PC are connected to the same trusted Wi-Fi network.
+- The receiver is still running.
+- The phone and PC are on the same reachable Wi-Fi network.
 - You have the PC's current Wi-Fi IPv4 address.
-- You have the current six-digit PIN displayed in the receiver window.
+- You have the current six-digit PIN from the receiver terminal.
 
 Then:
 
-1. Open PSP BT Gamepad on your Android phone.
-2. Find the Windows / PC connection area.
+1. Open PSP BT Gamepad on Android.
+2. Find the Windows / PC connection section.
 3. Enter the PC's IPv4 address.
-4. Enter the six-digit PIN from the receiver window.
+4. Enter the six-digit PIN displayed by the receiver.
 5. Tap **Connect to PC**.
-6. Test the controller input.
+6. Test the controller.
 
-The receiver should print a message when the phone pairs. If you restart the receiver, it generates a new PIN, so enter the new one in the app.
+The receiver should print a message when the phone pairs. If you restart the receiver, it creates a new PIN. Replace the old PIN in the phone app.
 
-### If Windows Firewall asks for permission
-
-Windows may show a firewall prompt when Python first listens for network connections.
+### If Windows Firewall asks
 
 Only allow Python on **Private networks** if you trust the Wi-Fi network you are using. Do not enable public-network access just to make the prototype work.
 
-## 8. Use the controller in PPSSPP
+## 8. Use it with PPSSPP
 
-Once the Android app is connected:
+After the phone connects:
 
 1. Open PPSSPP on Windows.
-2. Open **Settings → Controls → Control mapping**. The exact wording may vary by version.
-3. Find the input-device selection, if available, and choose the virtual Xbox 360 controller.
-4. Map the PSP controls to the virtual controller buttons.
-5. Test each button and the analog stick.
-
-The Windows receiver exposes these mappings:
+2. Open **Settings → Controls → Control mapping**. Menu names can vary by version.
+3. Select the virtual Xbox 360 controller if PPSSPP has not selected it automatically.
+4. Map PSP controls to the virtual controller.
+5. Test the buttons and analog stick.
 
 | Phone control | Virtual Xbox controller |
 |---|---|
@@ -210,58 +192,52 @@ The Windows receiver exposes these mappings:
 | Circle | B |
 | Square | X |
 | Triangle | Y |
-| L | Left shoulder |
-| R | Right shoulder |
-| Select | Back |
-| Start | Start |
+| L / R | Left / Right shoulder |
+| Select / Start | Back / Start |
 | D-pad | D-pad |
 | Analog stick | Left analog stick |
 
-PPSSPP may not choose or map the virtual controller automatically. If the game does not respond, check the selected input device and complete the control mapping manually.
+PPSSPP may not select or map the virtual controller automatically. If the game does not respond, check the selected input device and map the controls manually.
 
 ## 9. Troubleshooting
 
-### The phone cannot connect to the PC
+### The phone cannot connect
 
 Check these in order:
 
-1. Is the receiver window still open?
-2. Are the phone and PC on the same Wi-Fi network?
-3. Did you enter the PC's Wi-Fi **IPv4 Address**, rather than its Default Gateway?
-4. Did you enter the PIN currently displayed by the receiver?
+1. Is the receiver terminal still open?
+2. Are the phone and PC on the same reachable Wi-Fi network?
+3. Did you enter the PC's Wi-Fi IPv4 address, not the Default Gateway?
+4. Did you enter the PIN from the currently running receiver?
 5. Did you allow Python on the trusted Private network if Windows Firewall asked?
 
-If the PC changes Wi-Fi networks or reconnects to the router, its IPv4 address may change. Run `ipconfig` again and enter the current address.
+If the PC reconnects to Wi-Fi or changes networks, its IPv4 address may change. Run `ipconfig` again.
 
 ### The PIN is rejected
 
-The receiver generates a fresh six-digit PIN every time it starts. Use the PIN from the current receiver window. If you restart the receiver, replace the old PIN in the phone app.
+The receiver generates a new six-digit PIN every time it starts. Use the PIN shown in the current receiver window.
 
-### The receiver closes or reports an error
+### The receiver reports a vgamepad error
 
-Check that you opened Command Prompt in the `windows-companion` folder and completed the Python environment setup. If the error mentions `vgamepad`, install the requirements again:
+Make sure the Python environment and requirements were installed. From the `windows-companion` folder, run:
 
 ```cmd
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-If the error relates to the virtual gamepad driver, check that a compatible ViGEmBus installation is available. Do not try to work around Windows driver-security warnings.
+If the issue is the virtual gamepad driver, check that a compatible ViGEmBus installation is available. Do not bypass Windows driver-security warnings.
 
 ### Windows does not show a virtual controller
 
-The receiver needs both the Python package and its compatible virtual gamepad driver. Check the driver installation and then restart the receiver. A successful Python import alone does not prove that Windows can create the virtual controller.
+The receiver needs both the Python package and a compatible virtual gamepad driver. A successful Python import alone does not prove Windows can create the virtual controller.
 
 ### PPSSPP opens but does not respond
 
-The receiver may be working while PPSSPP is listening to a different input device. Open PPSSPP's control mapping, select the virtual Xbox controller and map the buttons manually.
+The receiver may be running while PPSSPP listens to a different input device. Open PPSSPP's control mapping, select the virtual Xbox controller and map the buttons manually.
 
 ### Buttons stop responding
 
-Keep the receiver window open and check that the Wi-Fi connection is stable. The receiver releases all controls if it has not received a valid controller state for 1.5 seconds. Reconnect from the phone if necessary.
-
-### Bluetooth pairing is unavailable
-
-Bluetooth HID is separate from this Windows Wi-Fi receiver. Availability depends on whether the Android phone supports and exposes the Bluetooth HID Device profile. If it does not, try the Windows Wi-Fi mode instead.
+Keep the receiver window open and check Wi-Fi stability. The receiver releases all controls after 1.5 seconds without a valid controller-state packet. Reconnect from the phone if needed.
 
 ## 10. Network and security notes
 
@@ -269,14 +245,14 @@ Bluetooth HID is separate from this Windows Wi-Fi receiver. Availability depends
 - It binds to `0.0.0.0` so it can receive packets through the PC's network interfaces.
 - The phone and PC must be able to reach each other on the local network.
 - The receiver accepts one active phone at a time.
-- A six-digit PIN is a basic pairing check, not encrypted authentication. It does not protect controller messages from someone who can observe the PIN and reach the receiver on your local network.
-- Use this prototype only on a trusted private network.
-- Do not expose UDP port 26760 to the public internet or configure router port forwarding for it.
+- The six-digit PIN is a basic local-network pairing check, not encrypted authentication.
+- Use the prototype only on a trusted private network.
+- Do not expose UDP port 26760 to the public internet or configure router port forwarding.
 - After 1.5 seconds without a valid state packet, the receiver resets the virtual controller and releases all controls.
 
 ## 11. Stop the receiver
 
-When you have finished playing, return to the receiver's Command Prompt window and press:
+Return to the receiver's Command Prompt window and press:
 
 ```text
 Ctrl + C
@@ -288,20 +264,33 @@ The receiver stops listening, resets the virtual controller state and closes its
 
 Run these commands from the `windows-companion` directory.
 
-Check that the Python file has valid syntax:
+Check Python syntax:
 
 ```powershell
 .venv\Scripts\python.exe -m py_compile receiver.py
 ```
 
-Check that the vgamepad package can be imported:
+Check that vgamepad can be imported:
 
 ```powershell
 .venv\Scripts\python.exe -c "import vgamepad; print('vgamepad import OK')"
 ```
 
-These checks are useful, but they do not replace testing the controller on the actual Windows PC, Android phone and game/emulator.
+These checks do not replace end-to-end testing on the actual phone, PC, network and emulator.
 
 ---
 
-For the overall project description, Android build instructions, Bluetooth mode and repository structure, see the [main project README](../README.md).
+## Planned next milestone: QR-based Windows desktop app
+
+The intended user flow is:
+
+1. Start the Windows desktop application.
+2. The application starts the receiver and displays a QR code in its window.
+3. Open the Android app and tap **Scan to connect**.
+4. Scan the QR code.
+5. The Android app validates the connection details and temporary token, then connects automatically.
+6. The Windows app shows the phone's connection status.
+
+The implementation should include dynamic QR generation, Android scanning, temporary session tokens, expiry/invalidation, network-address discovery and clear connection status. The current terminal receiver and manual IP/PIN procedure are interim steps until this milestone is built and tested.
+
+For the full project overview and Android instructions, see the [main README](../README.md).
