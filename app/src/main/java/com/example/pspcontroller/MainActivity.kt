@@ -18,6 +18,8 @@ import android.widget.Toast
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -58,6 +60,10 @@ class MainActivity : AppCompatActivity() {
     private var pcSocket: DatagramSocket? = null // accessed only on pcExecutor
     private val pcPort = 26760
     private val pcHeartbeatHandler = Handler(Looper.getMainLooper())
+    private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
+        result.contents?.let { handlePairingQr(it) }
+    }
+
     private val pcHeartbeat = object : Runnable {
         override fun run() {
             if (pcConnected) {
@@ -110,6 +116,16 @@ class MainActivity : AppCompatActivity() {
                 putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300)
             }
             startActivity(discoverableIntent)
+        }
+
+        findViewById<Button>(R.id.btnScanPc).setOnClickListener {
+            val options = ScanOptions().apply {
+                setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                setPrompt("Scan the QR code shown on Windows Companion")
+                setBeepEnabled(false)
+                setOrientationLocked(false)
+            }
+            qrScanLauncher.launch(options)
         }
 
         findViewById<Button>(R.id.btnConnectPc).setOnClickListener {
@@ -412,6 +428,44 @@ class MainActivity : AppCompatActivity() {
         hidDevice?.sendReport(device, 1, report)
     }
 
+    private fun handlePairingQr(contents: String) {
+        try {
+            val payload = JSONObject(contents)
+            if (payload.optString("type") != "psp-bt-gamepad" || payload.optInt("version") != 1) {
+                throw IllegalArgumentException("This QR code is not for PSP BT Gamepad")
+            }
+
+            val host = payload.getString("host").trim()
+            val port = payload.optInt("port", pcPort)
+            val token = payload.getString("token")
+            val expiresAt = payload.optLong("expires_at", 0L)
+            val now = System.currentTimeMillis() / 1000L
+
+            if (port != pcPort) throw IllegalArgumentException("Unsupported companion port")
+            if (expiresAt <= now || expiresAt > now + 3600L) {
+                throw IllegalArgumentException("This QR code has expired. Create a new one on Windows.")
+            }
+            if (!token.matches(Regex("^[A-Za-z0-9_-]{40,60}$"))) {
+                throw IllegalArgumentException("The QR code contains an invalid session token")
+            }
+
+            val address = InetAddress.getByName(host)
+            if (address !is java.net.Inet4Address || address.isAnyLocalAddress || address.isMulticastAddress) {
+                throw IllegalArgumentException("The QR code does not contain a valid PC IPv4 address")
+            }
+
+            findViewById<EditText>(R.id.inputPcIp).setText(host)
+            findViewById<EditText>(R.id.inputPcPin).setText(token)
+            connectPc()
+        } catch (error: Exception) {
+            Toast.makeText(
+                this,
+                error.message ?: "Could not read this pairing QR code",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     private fun connectPc() {
         val ipText = findViewById<EditText>(R.id.inputPcIp).text.toString().trim()
         if (ipText.isEmpty()) {
@@ -420,8 +474,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         val pin = findViewById<EditText>(R.id.inputPcPin).text.toString().trim()
-        if (pin.length != 6 || pin.any { !it.isDigit() }) {
-            Toast.makeText(this, "Enter the 6-digit PIN shown on your laptop", Toast.LENGTH_SHORT).show()
+        val legacyPin = pin.length == 6 && pin.all { it.isDigit() }
+        val sessionToken = pin.matches(Regex("^[A-Za-z0-9_-]{40,60}$"))
+        if (!legacyPin && !sessionToken) {
+            Toast.makeText(this, "Scan the Windows QR code or enter a valid pairing credential", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -447,6 +503,7 @@ class MainActivity : AppCompatActivity() {
                         .put("type", "hello")
                         .put("app", "PSP BT Gamepad")
                         .put("pin", pin)
+                        .put("token", pin)
                         .toString(),
                     address
                 )
@@ -485,6 +542,7 @@ class MainActivity : AppCompatActivity() {
                             .put("x", 0)
                             .put("y", 0)
                             .put("pin", pin)
+                        .put("token", pin)
                             .toString(),
                         address
                     )
@@ -510,6 +568,7 @@ class MainActivity : AppCompatActivity() {
             .put("x", analogX.toInt())
             .put("y", analogY.toInt())
             .put("pin", pin)
+                        .put("token", pin)
             .toString()
 
         pcExecutor.execute {
