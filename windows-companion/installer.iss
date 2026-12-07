@@ -19,6 +19,7 @@ OutputBaseFilename=PSP-BT-Gamepad-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\\windows-companion\\assets\\psp_bt_gamepad.ico
 PrivilegesRequired=lowest
 UninstallDisplayIcon={app}\{#MyAppExeName}
 ArchitecturesAllowed=x64
