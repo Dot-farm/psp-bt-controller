@@ -613,6 +613,9 @@ class MainActivity : AppCompatActivity() {
                 val buffer = ByteArray(1024)
                 val response = DatagramPacket(buffer, buffer.size)
                 pcSocket?.receive(response)
+                if (response.address != address || response.port != pcPort) {
+                    throw IllegalStateException("Received a response from an unexpected device")
+                }
                 val acknowledgement = JSONObject(String(response.data, 0, response.length, Charsets.UTF_8))
                 if (acknowledgement.optString("type") != "hello_ack") {
                     throw IllegalStateException("Windows companion did not confirm the connection")
