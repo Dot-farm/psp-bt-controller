@@ -25,6 +25,8 @@ jobs:
           python-version: "3.12"
 
       - name: Install application and packaging dependencies
+        env:
+          VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
         run: |
           python -m pip --disable-pip-version-check --no-input install --retries 2 --timeout 30 -r windows-companion/requirements.txt
           python -m pip --disable-pip-version-check --no-input install --retries 2 --timeout 30 -r windows-companion/requirements-build.txt
