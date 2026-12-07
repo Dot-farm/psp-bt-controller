@@ -1,111 +1,164 @@
 """
-PSP BT Gamepad - Windows companion receiver.
+PSP BT Gamepad - Windows controller receiver.
 
-Receives controller state over the trusted local Wi-Fi network and exposes
-it as a virtual Xbox 360 controller through vgamepad.
+The desktop app supplies a short-lived pairing token. The Android app sends
+controller state over the trusted local Wi-Fi network; this receiver exposes
+that state as a virtual Xbox 360 controller through vgamepad.
 """
 
 import json
 import secrets
 import socket
+import threading
 import time
-
-import vgamepad as vg
 
 HOST = "0.0.0.0"
 PORT = 26760
 STALE_AFTER_SECONDS = 1.5
 
+
 BUTTON_MAP = {
-    0: vg.XUSB_BUTTON.XUSB_GAMEPAD_A,                 # Cross
-    1: vg.XUSB_BUTTON.XUSB_GAMEPAD_B,                 # Circle
-    2: vg.XUSB_BUTTON.XUSB_GAMEPAD_X,                 # Square
-    3: vg.XUSB_BUTTON.XUSB_GAMEPAD_Y,                 # Triangle
-    4: vg.XUSB_BUTTON.XUSB_GAMEPAD_LEFT_SHOULDER,      # L
-    5: vg.XUSB_BUTTON.XUSB_GAMEPAD_RIGHT_SHOULDER,     # R
-    6: vg.XUSB_BUTTON.XUSB_GAMEPAD_BACK,               # Select
-    7: vg.XUSB_BUTTON.XUSB_GAMEPAD_START,              # Start
-    8: vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_UP,
-    9: vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_DOWN,
-    10: vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_LEFT,
-    11: vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_RIGHT,
+    0: "XUSB_GAMEPAD_A",                  # Cross
+    1: "XUSB_GAMEPAD_B",                  # Circle
+    2: "XUSB_GAMEPAD_X",                  # Square
+    3: "XUSB_GAMEPAD_Y",                  # Triangle
+    4: "XUSB_GAMEPAD_LEFT_SHOULDER",      # L
+    5: "XUSB_GAMEPAD_RIGHT_SHOULDER",     # R
+    6: "XUSB_GAMEPAD_BACK",               # Select
+    7: "XUSB_GAMEPAD_START",              # Start
+    8: "XUSB_GAMEPAD_DPAD_UP",
+    9: "XUSB_GAMEPAD_DPAD_DOWN",
+    10: "XUSB_GAMEPAD_DPAD_LEFT",
+    11: "XUSB_GAMEPAD_DPAD_RIGHT",
 }
 
 
-def apply_state(gamepad, buttons, x_axis, y_axis):
-    gamepad.reset()
-
-    for bit, button in BUTTON_MAP.items():
-        if buttons & (1 << bit):
-            gamepad.press_button(button=button)
-
-    x_value = max(-32768, min(32767, int(x_axis * 32767 / 127)))
-    # Android screen coordinates grow downward; XInput Y grows upward.
-    y_value = max(-32768, min(32767, int(-y_axis * 32767 / 127)))
-    gamepad.left_joystick(x_value=x_value, y_value=y_value)
-    gamepad.update()
+def _notify(callback, message):
+    if callback:
+        callback(message)
 
 
-def main():
-    gamepad = vg.VX360Gamepad()
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.bind((HOST, PORT))
-    sock.settimeout(0.25)
+def run_receiver(pairing_token, expires_at, on_status=None, stop_event=None):
+    """Run the UDP receiver until stopped or its QR pairing session expires."""
+    if stop_event is None:
+        stop_event = threading.Event()
 
-    pairing_pin = f"{secrets.randbelow(1_000_000):06d}"
-    active_client = None
-    last_packet_at = 0.0
-
-    print(f"PSP BT Gamepad receiver listening on UDP {PORT}")
-    print(f"Enter this pairing PIN in the Android app: {pairing_pin}")
-    print("Keep this window open. Press Ctrl+C to stop.")
-
+    gamepad = None
+    sock = None
+    final_status = "Receiver stopped."
     try:
-        while True:
+        try:
+            import vgamepad as vg
+        except ImportError:
+            final_status = "vgamepad is missing. Install the Windows companion requirements, then restart."
+            return
+
+        try:
+            gamepad = vg.VX360Gamepad()
+        except Exception:
+            final_status = "Virtual controller could not start. Check that a compatible ViGEmBus driver is installed."
+            return
+
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind((HOST, PORT))
+        sock.settimeout(0.25)
+        _notify(on_status, f"Listening on UDP {PORT}. Waiting for phone…")
+
+        active_client = None
+        last_packet_at = 0.0
+
+        while not stop_event.is_set():
+            if time.time() >= expires_at:
+                gamepad.reset()
+                final_status = "Pairing session expired. Create a new QR code."
+                break
+
             try:
                 raw, client = sock.recvfrom(2048)
                 message = json.loads(raw.decode("utf-8"))
+                supplied_token = message.get("token") or message.get("pin")
 
-                # A short-lived PIN prevents other casual LAN devices from
-                # sending controller input without first seeing the PC screen.
-                if message.get("pin") != pairing_pin:
+                if not isinstance(supplied_token, str) or not secrets.compare_digest(
+                    supplied_token, pairing_token
+                ):
                     continue
 
                 client_ip = client[0]
-                if message.get("type") == "hello":
+                message_type = message.get("type")
+
+                if message_type == "hello":
                     if active_client is None or active_client == client_ip:
                         active_client = client_ip
                         last_packet_at = time.monotonic()
-                        print(f"Phone paired: {client_ip}")
+                        acknowledgement = json.dumps({
+                            "type": "hello_ack",
+                            "app": "PSP BT Gamepad",
+                            "status": "connected",
+                        }).encode("utf-8")
+                        sock.sendto(acknowledgement, client)
+                        _notify(on_status, f"Phone connected: {client_ip}")
                     continue
 
-                if message.get("type") == "state":
+                if message_type == "state":
                     if active_client is None:
                         active_client = client_ip
-                        print(f"Phone paired: {client_ip}")
+                        _notify(on_status, f"Phone connected: {client_ip}")
                     if client_ip != active_client:
                         continue
 
                     last_packet_at = time.monotonic()
-                    apply_state(
-                        gamepad,
-                        int(message.get("buttons", 0)),
-                        int(message.get("x", 0)),
-                        int(message.get("y", 0)),
-                    )
+                    buttons = int(message.get("buttons", 0))
+                    x_axis = int(message.get("x", 0))
+                    y_axis = int(message.get("y", 0))
+
+                    gamepad.reset()
+                    for bit, name in BUTTON_MAP.items():
+                        if buttons & (1 << bit):
+                            gamepad.press_button(button=getattr(vg.XUSB_BUTTON, name))
+
+                    x_value = max(-32768, min(32767, int(x_axis * 32767 / 127)))
+                    # Android screen coordinates grow downward; XInput Y grows upward.
+                    y_value = max(-32768, min(32767, int(-y_axis * 32767 / 127)))
+                    gamepad.left_joystick(x_value=x_value, y_value=y_value)
+                    gamepad.update()
+
             except socket.timeout:
                 if last_packet_at and time.monotonic() - last_packet_at > STALE_AFTER_SECONDS:
                     gamepad.reset()
                     active_client = None
                     last_packet_at = 0.0
-                    print("Controller timed out; all buttons released.")
-            except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError) as error:
-                print(f"Ignored invalid controller packet: {error}")
-    except KeyboardInterrupt:
-        print("\nStopping receiver...")
+                    _notify(on_status, "Phone disconnected. Waiting for reconnection…")
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError):
+                _notify(on_status, "Ignored an invalid controller packet.")
+
+    except OSError as error:
+        final_status = f"Receiver could not start: {error}"
+    except Exception as error:
+        final_status = f"Controller receiver error: {error}"
     finally:
-        gamepad.reset()
-        sock.close()
+        if gamepad:
+            try:
+                gamepad.reset()
+            except Exception:
+                pass
+        if sock:
+            sock.close()
+        _notify(on_status, final_status)
+
+
+def main():
+    """Legacy terminal mode, useful for diagnosing the receiver."""
+    token = f"{secrets.randbelow(1_000_000):06d}"
+    expires_at = time.time() + 15 * 60
+    print(f"PSP BT Gamepad receiver listening on UDP {PORT}")
+    print(f"Enter this pairing PIN in the Android app: {token}")
+    print("This temporary PIN expires in 15 minutes. Press Ctrl+C to stop.")
+    stop_event = threading.Event()
+    try:
+        run_receiver(token, expires_at, print, stop_event)
+    except KeyboardInterrupt:
+        stop_event.set()
+        print("\nStopping receiver...")
 
 
 if __name__ == "__main__":

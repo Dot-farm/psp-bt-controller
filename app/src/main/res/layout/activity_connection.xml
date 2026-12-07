@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#080F1D"
+    android:fillViewport="true">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp">
+        <ImageView
+            android:layout_width="88dp"
+            android:layout_height="88dp"
+            android:src="@drawable/ic_gamepad_logo"
+            android:contentDescription="PSP BT Gamepad logo" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="PSP BT GAMEPAD"
+            android:textColor="#F4F8FF"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.08" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:layout_marginBottom="20dp"
+            android:text="PLAY  •  CONNECT  •  ENJOY"
+            android:textColor="#45D5E8"
+            android:textSize="11sp"
+            android:letterSpacing="0.16" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="18dp"
+            android:background="@drawable/panel_bg">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="CONNECT TO YOUR PC"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold"
+                android:textSize="16sp"
+                android:gravity="center"
+                android:layout_marginBottom="8dp" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Connect both devices to the same Wi-Fi network, then scan the QR code shown in the Windows companion."
+                android:textColor="#A8B8D0"
+                android:textSize="12sp"
+                android:gravity="center"
+                android:layout_marginBottom="14dp" />
+            <Button
+                android:id="@+id/btnScanPc"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:text="SCAN WINDOWS QR CODE"
+                android:textColor="#061522"
+                android:textStyle="bold"
+                android:background="@drawable/connect_button"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:stateListAnimator="@null" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="OR ENTER DETAILS MANUALLY"
+                android:textColor="#7188A5"
+                android:textSize="10sp"
+                android:gravity="center"
+                android:layout_marginTop="14dp"
+                android:layout_marginBottom="8dp" />
+            <EditText
+                android:id="@+id/inputPcIp"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:background="@drawable/input_bg"
+                android:hint="PC IPv4 address"
+                android:inputType="textNoSuggestions"
+                android:singleLine="true"
+                android:paddingHorizontal="12dp"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#7D8EA8"
+                android:textSize="14sp" />
+            <EditText
+                android:id="@+id/inputPcPin"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/input_bg"
+                android:hint="Temporary pairing token"
+                android:inputType="textNoSuggestions"
+                android:maxLength="80"
+                android:singleLine="true"
+                android:paddingHorizontal="12dp"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#7D8EA8"
+                android:textSize="14sp" />
+            <Button
+                android:id="@+id/btnConnectPc"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:text="CONNECT"
+                android:textColor="#061522"
+                android:textStyle="bold"
+                android:background="@drawable/connect_button"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:stateListAnimator="@null" />
+        </LinearLayout>
+        <Button
+            android:id="@+id/btnBluetoothMode"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginTop="14dp"
+            android:text="USE BLUETOOTH HID INSTEAD"
+            android:textColor="#D8E4F5"
+            android:textSize="11sp"
+            android:background="@drawable/control_button"
+            android:minHeight="0dp"
+            android:minWidth="0dp"
+            android:stateListAnimator="@null" />
+    </LinearLayout>
+</ScrollView>

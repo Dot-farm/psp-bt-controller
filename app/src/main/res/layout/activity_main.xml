@@ -68,7 +68,8 @@
         android:layout_marginTop="7dp"
         android:orientation="vertical"
         android:padding="10dp"
-        android:background="@drawable/panel_bg">
+        android:background="@drawable/panel_bg"
+        android:visibility="gone">
 
         <TextView
             android:layout_width="match_parent"
@@ -80,6 +81,21 @@
             android:letterSpacing="0.14"
             android:gravity="center"
             android:layout_marginBottom="5dp" />
+
+        <Button
+            android:id="@+id/btnScanPc"
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:background="@drawable/connect_button"
+            android:text="SCAN WINDOWS QR CODE"
+            android:textColor="#07111F"
+            android:textStyle="bold"
+            android:textSize="10sp"
+            android:letterSpacing="0.04"
+            android:minHeight="0dp"
+            android:minWidth="0dp"
+            android:stateListAnimator="@null"
+            android:layout_marginBottom="6dp" />
 
         <EditText
             android:id="@+id/inputPcIp"
@@ -101,9 +117,9 @@
             android:layout_width="match_parent"
             android:layout_height="35dp"
             android:background="@drawable/input_bg"
-            android:hint="6-digit PC PIN"
-            android:inputType="number"
-            android:maxLength="6"
+            android:hint="Pairing token or 6-digit PIN"
+            android:inputType="textNoSuggestions"
+            android:maxLength="80"
             android:singleLine="true"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
@@ -151,17 +167,17 @@
         android:columnCount="3"
         android:rowCount="3">
 
-        <Space android:layout_width="54dp" android:layout_height="54dp" />
-        <Button android:id="@+id/btnUp" android:layout_width="54dp" android:layout_height="54dp" android:text="▲" android:textSize="19sp" android:textColor="#EAF0F8" android:background="@drawable/control_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
-        <Space android:layout_width="54dp" android:layout_height="54dp" />
+        <Space android:layout_width="68dp" android:layout_height="68dp" />
+        <Button android:id="@+id/btnUp" android:layout_width="54dp" android:layout_height="54dp" android:layout_margin="3dp" android:text="▲" android:textSize="19sp" android:textColor="#EAF0F8" android:background="@drawable/control_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
+        <Space android:layout_width="68dp" android:layout_height="68dp" />
 
-        <Button android:id="@+id/btnLeft" android:layout_width="54dp" android:layout_height="54dp" android:text="◀" android:textSize="19sp" android:textColor="#EAF0F8" android:background="@drawable/control_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
-        <View android:layout_width="54dp" android:layout_height="54dp" android:background="@drawable/dpad_center" />
-        <Button android:id="@+id/btnRight" android:layout_width="54dp" android:layout_height="54dp" android:text="▶" android:textSize="19sp" android:textColor="#EAF0F8" android:background="@drawable/control_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
+        <Button android:id="@+id/btnLeft" android:layout_width="54dp" android:layout_height="54dp" android:layout_margin="3dp" android:text="◀" android:textSize="19sp" android:textColor="#EAF0F8" android:background="@drawable/control_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
+        <View android:layout_width="54dp" android:layout_height="54dp" android:layout_margin="3dp" android:background="@drawable/dpad_center" />
+        <Button android:id="@+id/btnRight" android:layout_width="54dp" android:layout_height="54dp" android:layout_margin="3dp" android:text="▶" android:textSize="19sp" android:textColor="#EAF0F8" android:background="@drawable/control_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
 
-        <Space android:layout_width="54dp" android:layout_height="54dp" />
-        <Button android:id="@+id/btnDown" android:layout_width="54dp" android:layout_height="54dp" android:text="▼" android:textSize="19sp" android:textColor="#EAF0F8" android:background="@drawable/control_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
-        <Space android:layout_width="54dp" android:layout_height="54dp" />
+        <Space android:layout_width="68dp" android:layout_height="68dp" />
+        <Button android:id="@+id/btnDown" android:layout_width="54dp" android:layout_height="54dp" android:layout_margin="3dp" android:text="▼" android:textSize="19sp" android:textColor="#EAF0F8" android:background="@drawable/control_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
+        <Space android:layout_width="68dp" android:layout_height="68dp" />
     </GridLayout>
 
     <com.example.pspcontroller.AnalogStickView
@@ -218,17 +234,17 @@
         android:columnCount="3"
         android:rowCount="3">
 
-        <Space android:layout_width="60dp" android:layout_height="60dp" />
-        <Button android:id="@+id/btnTriangle" android:layout_width="60dp" android:layout_height="60dp" android:text="△" android:textSize="24sp" android:textColor="#71D8C5" android:background="@drawable/action_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
-        <Space android:layout_width="60dp" android:layout_height="60dp" />
+        <Space android:layout_width="68dp" android:layout_height="68dp" />
+        <Button android:id="@+id/btnTriangle" android:layout_width="60dp" android:layout_height="60dp" android:layout_margin="4dp" android:text="△" android:textSize="24sp" android:textColor="#71D8C5" android:background="@drawable/action_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
+        <Space android:layout_width="68dp" android:layout_height="68dp" />
 
-        <Button android:id="@+id/btnSquare" android:layout_width="60dp" android:layout_height="60dp" android:text="□" android:textSize="24sp" android:textColor="#C19BFF" android:background="@drawable/action_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
-        <Space android:layout_width="60dp" android:layout_height="60dp" />
-        <Button android:id="@+id/btnCircle" android:layout_width="60dp" android:layout_height="60dp" android:text="○" android:textSize="24sp" android:textColor="#FF879B" android:background="@drawable/action_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
+        <Button android:id="@+id/btnSquare" android:layout_width="60dp" android:layout_height="60dp" android:layout_margin="4dp" android:text="□" android:textSize="24sp" android:textColor="#C19BFF" android:background="@drawable/action_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
+        <Space android:layout_width="68dp" android:layout_height="68dp" />
+        <Button android:id="@+id/btnCircle" android:layout_width="60dp" android:layout_height="60dp" android:layout_margin="4dp" android:text="○" android:textSize="24sp" android:textColor="#FF879B" android:background="@drawable/action_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
 
-        <Space android:layout_width="60dp" android:layout_height="60dp" />
-        <Button android:id="@+id/btnCross" android:layout_width="60dp" android:layout_height="60dp" android:text="✕" android:textSize="24sp" android:textColor="#79B8FF" android:background="@drawable/action_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
-        <Space android:layout_width="60dp" android:layout_height="60dp" />
+        <Space android:layout_width="68dp" android:layout_height="68dp" />
+        <Button android:id="@+id/btnCross" android:layout_width="60dp" android:layout_height="60dp" android:layout_margin="4dp" android:text="✕" android:textSize="24sp" android:textColor="#79B8FF" android:background="@drawable/action_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
+        <Space android:layout_width="68dp" android:layout_height="68dp" />
     </GridLayout>
 
 
@@ -240,7 +256,7 @@
         android:layout_centerHorizontal="true"
         android:layout_marginBottom="48dp"
         android:background="@drawable/control_button"
-        android:text="EDIT LAYOUT"
+        android:text="SETTINGS"
         android:textColor="#EAF0F8"
         android:textSize="9sp"
         android:textStyle="bold"

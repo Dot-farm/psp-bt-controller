@@ -3,6 +3,8 @@
     package="com.example.pspcontroller">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Bluetooth permissions for the direct Bluetooth HID mode. -->
     <uses-permission android:name="android.permission.BLUETOOTH" />
@@ -14,7 +16,9 @@
     <application
         android:allowBackup="true"
         android:label="PSP BT Gamepad"
-        android:theme="@style/Theme.AppCompat.NoActionBar">
+        android:theme="@style/Theme.AppCompat.NoActionBar"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
             android:exported="true"

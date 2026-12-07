@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 
-title PSP BT Gamepad - Windows Receiver
+title PSP BT Gamepad - Windows Companion
 
 if not exist ".venv\Scripts\python.exe" (
     echo [ERROR] Python virtual environment not found.
@@ -15,11 +15,8 @@ if not exist ".venv\Scripts\python.exe" (
     exit /b 1
 )
 
-echo Starting PSP BT Gamepad receiver...
-echo Keep this window open while playing.
-echo.
-".venv\Scripts\python.exe" receiver.py
+echo Starting PSP BT Gamepad Windows Companion...
+".venv\Scripts\python.exe" desktop_app.py
 
 echo.
-echo Receiver stopped.
-pause
+echo Windows Companion closed.

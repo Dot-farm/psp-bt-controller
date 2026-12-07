@@ -9,15 +9,22 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.graphics.Color
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.EditText
 import android.widget.Toast
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -58,6 +65,10 @@ class MainActivity : AppCompatActivity() {
     private var pcSocket: DatagramSocket? = null // accessed only on pcExecutor
     private val pcPort = 26760
     private val pcHeartbeatHandler = Handler(Looper.getMainLooper())
+    private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
+        result.contents?.let { handlePairingQr(it) }
+    }
+
     private val pcHeartbeat = object : Runnable {
         override fun run() {
             if (pcConnected) {
@@ -96,29 +107,146 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-        disableChildClipping(findViewById(android.R.id.content))
-
         requestBluetoothPermissions()
-        setupButtons()
-        setupLayoutEditor()
-        restoreControlLayout()
+        showConnectionScreen()
+    }
 
-        findViewById<Button>(R.id.btnConnect).setOnClickListener {
+    private fun showConnectionScreen() {
+        setContentView(R.layout.activity_connection)
+        findViewById<Button>(R.id.btnScanPc).setOnClickListener {
+            val options = ScanOptions().apply {
+                setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                setPrompt("Scan the QR code shown on Windows Companion")
+                setBeepEnabled(false)
+                setOrientationLocked(false)
+            }
+            qrScanLauncher.launch(options)
+        }
+        findViewById<Button>(R.id.btnConnectPc).setOnClickListener { connectPc() }
+        findViewById<Button>(R.id.btnBluetoothMode).setOnClickListener {
             initBluetoothHid()
             val discoverableIntent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).apply {
                 putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300)
             }
             startActivity(discoverableIntent)
         }
+    }
 
-        findViewById<Button>(R.id.btnConnectPc).setOnClickListener {
-            if (pcConnected) {
-                disconnectPc()
-            } else {
-                connectPc()
-            }
+    private fun showControllerScreen() {
+        setContentView(R.layout.activity_main)
+        disableChildClipping(findViewById(android.R.id.content))
+        findViewById<View>(R.id.connectionPanel).visibility = View.GONE
+        setupButtons()
+        setupLayoutEditor()
+        restoreControlLayout()
+    }
+
+    private fun openSettingsScreen() {
+        isLayoutEditing = false
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(8, 15, 29))
+            isFillViewport = true
         }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 20, 22, 24)
+        }
+        scroll.addView(page)
+        page.addView(Button(this).apply {
+            text = "‹  BACK TO CONTROLLER"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(25, 45, 70))
+            setOnClickListener { showControllerScreen() }
+        }, LinearLayout.LayoutParams(-1, 52))
+        page.addView(TextView(this).apply {
+            text = "Controller settings"
+            textSize = 25f
+            setTextColor(Color.WHITE)
+            setPadding(0, 22, 0, 4)
+        })
+        page.addView(TextView(this).apply {
+            text = "Move, resize, or hide the controls you do not use."
+            textSize = 14f
+            setTextColor(Color.rgb(160, 179, 205))
+            setPadding(0, 0, 0, 18)
+        })
+        page.addView(Button(this).apply {
+            text = "ARRANGE POSITIONS ON GAMEPAD"
+            setTextColor(Color.rgb(5, 18, 34))
+            setBackgroundColor(Color.rgb(48, 202, 229))
+            setOnClickListener {
+                showControllerScreen()
+                isLayoutEditing = true
+                selectedControl = null
+                findViewById<Button>(R.id.btnEditLayout).visibility = View.GONE
+                findViewById<View>(R.id.layoutEditorPanel).visibility = View.VISIBLE
+                updateSelectedControlLabel()
+            }
+        }, LinearLayout.LayoutParams(-1, 54).apply { bottomMargin = 16 })
+        page.addView(Button(this).apply {
+            text = "RESET ALL CONTROLS"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(36, 51, 73))
+            setOnClickListener { resetControlLayout(); openSettingsScreen() }
+        }, LinearLayout.LayoutParams(-1, 48).apply { bottomMargin = 16 })
+        page.addView(TextView(this).apply {
+            text = "VISIBLE BUTTONS"
+            textSize = 12f
+            setTextColor(Color.rgb(48, 202, 229))
+        })
+        val controls = listOf(
+            R.id.btnCross to "Cross (X)", R.id.btnCircle to "Circle (O)",
+            R.id.btnTriangle to "Triangle", R.id.btnSquare to "Square",
+            R.id.btnUp to "D-pad up", R.id.btnDown to "D-pad down",
+            R.id.btnLeft to "D-pad left", R.id.btnRight to "D-pad right",
+            R.id.analogStick to "Analog stick", R.id.btnL to "L shoulder",
+            R.id.btnR to "R shoulder", R.id.btnSelect to "Select", R.id.btnStart to "Start"
+        )
+        controls.forEach { pair ->
+            val id = pair.first
+            val label = pair.second
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(12, 4, 8, 4)
+                setBackgroundColor(Color.rgb(17, 29, 47))
+            }
+            row.addView(CheckBox(this).apply {
+                text = label
+                textSize = 14f
+                setTextColor(Color.WHITE)
+                isChecked = layoutPrefs.getBoolean(id.toString() + "_visible", true)
+                setOnCheckedChangeListener { _, checked ->
+                    layoutPrefs.edit().putBoolean(id.toString() + "_visible", checked).apply()
+                }
+            }, LinearLayout.LayoutParams(0, 48, 1f))
+            row.addView(Button(this).apply {
+                text = "−"
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.rgb(37, 57, 83))
+                setOnClickListener { changeStoredScale(id, -0.1f) }
+            }, LinearLayout.LayoutParams(44, 42))
+            row.addView(Button(this).apply {
+                text = "+"
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.rgb(37, 57, 83))
+                setOnClickListener { changeStoredScale(id, 0.1f) }
+            }, LinearLayout.LayoutParams(44, 42))
+            page.addView(row, LinearLayout.LayoutParams(-1, 58).apply { bottomMargin = 5 })
+        }
+        page.addView(Button(this).apply {
+            text = "DISCONNECT FROM WINDOWS PC"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(125, 43, 58))
+            setOnClickListener { disconnectPc() }
+        }, LinearLayout.LayoutParams(-1, 50).apply { topMargin = 20 })
+        setContentView(scroll)
+    }
+
+    private fun changeStoredScale(viewId: Int, change: Float) {
+        val key = viewId.toString() + "_scale"
+        val current = layoutPrefs.getFloat(key, 1f)
+        layoutPrefs.edit().putFloat(key, (current + change).coerceIn(0.6f, 1.8f)).apply()
     }
 
     private fun requestBluetoothPermissions() {
@@ -179,6 +307,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (state == BluetoothProfile.STATE_CONNECTED) {
                     hostDevice = device
+                    showControllerScreen()
                     Toast.makeText(
                         this@MainActivity,
                         "Connected to ${device.name}",
@@ -280,24 +409,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupLayoutEditor() {
-        findViewById<Button>(R.id.btnEditLayout).setOnClickListener {
-            isLayoutEditing = true
-            selectedControl = null
-            findViewById<Button>(R.id.btnEditLayout).visibility = View.GONE
-            findViewById<View>(R.id.layoutEditorPanel).visibility = View.VISIBLE
-            updateSelectedControlLabel()
-            Toast.makeText(
-                this,
-                "Drag controls to move them. Select one, then use − / + to resize.",
-                Toast.LENGTH_LONG
-            ).show()
+        findViewById<Button>(R.id.btnEditLayout).apply {
+            text = "SETTINGS"
+            setOnClickListener { openSettingsScreen() }
         }
 
         findViewById<Button>(R.id.btnDoneLayout).setOnClickListener {
             isLayoutEditing = false
             selectedControl = null
-            findViewById<View>(R.id.layoutEditorPanel).visibility = View.GONE
-            findViewById<Button>(R.id.btnEditLayout).visibility = View.VISIBLE
+            openSettingsScreen()
         }
 
         findViewById<Button>(R.id.btnSizeDown).setOnClickListener {
@@ -361,21 +481,23 @@ class MainActivity : AppCompatActivity() {
             val scale = layoutPrefs.getFloat("${id}_scale", 1f).coerceIn(0.6f, 1.8f)
             view.scaleX = scale
             view.scaleY = scale
+            view.visibility = if (layoutPrefs.getBoolean(id.toString() + "_visible", true)) View.VISIBLE else View.GONE
         }
     }
 
     private fun resetControlLayout() {
         layoutPrefs.edit().clear().apply()
         customizableControlIds.forEach { id ->
-            findViewById<View>(id).apply {
-                translationX = 0f
-                translationY = 0f
-                scaleX = 1f
-                scaleY = 1f
+            val control = findViewById<View>(id)
+            if (control != null) {
+                control.translationX = 0f
+                control.translationY = 0f
+                control.scaleX = 1f
+                control.scaleY = 1f
+                control.visibility = View.VISIBLE
             }
         }
         selectedControl = null
-        updateSelectedControlLabel()
         Toast.makeText(this, "Controller layout restored to default", Toast.LENGTH_SHORT).show()
     }
 
@@ -412,6 +534,44 @@ class MainActivity : AppCompatActivity() {
         hidDevice?.sendReport(device, 1, report)
     }
 
+    private fun handlePairingQr(contents: String) {
+        try {
+            val payload = JSONObject(contents)
+            if (payload.optString("type") != "psp-bt-gamepad" || payload.optInt("version") != 1) {
+                throw IllegalArgumentException("This QR code is not for PSP BT Gamepad")
+            }
+
+            val host = payload.getString("host").trim()
+            val port = payload.optInt("port", pcPort)
+            val token = payload.getString("token")
+            val expiresAt = payload.optLong("expires_at", 0L)
+            val now = System.currentTimeMillis() / 1000L
+
+            if (port != pcPort) throw IllegalArgumentException("Unsupported companion port")
+            if (expiresAt <= now || expiresAt > now + 3600L) {
+                throw IllegalArgumentException("This QR code has expired. Create a new one on Windows.")
+            }
+            if (!token.matches(Regex("^[A-Za-z0-9_-]{40,60}$"))) {
+                throw IllegalArgumentException("The QR code contains an invalid session token")
+            }
+
+            val address = InetAddress.getByName(host)
+            if (address !is java.net.Inet4Address || address.isAnyLocalAddress || address.isMulticastAddress) {
+                throw IllegalArgumentException("The QR code does not contain a valid PC IPv4 address")
+            }
+
+            findViewById<EditText>(R.id.inputPcIp).setText(host)
+            findViewById<EditText>(R.id.inputPcPin).setText(token)
+            connectPc()
+        } catch (error: Exception) {
+            Toast.makeText(
+                this,
+                error.message ?: "Could not read this pairing QR code",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     private fun connectPc() {
         val ipText = findViewById<EditText>(R.id.inputPcIp).text.toString().trim()
         if (ipText.isEmpty()) {
@@ -420,8 +580,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         val pin = findViewById<EditText>(R.id.inputPcPin).text.toString().trim()
-        if (pin.length != 6 || pin.any { !it.isDigit() }) {
-            Toast.makeText(this, "Enter the 6-digit PIN shown on your laptop", Toast.LENGTH_SHORT).show()
+        val legacyPin = pin.length == 6 && pin.all { it.isDigit() }
+        val sessionToken = pin.matches(Regex("^[A-Za-z0-9_-]{40,60}$"))
+        if (!legacyPin && !sessionToken) {
+            Toast.makeText(this, "Scan the Windows QR code or enter a valid pairing credential", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -434,38 +596,52 @@ class MainActivity : AppCompatActivity() {
 
         pcAddress = address
         pcPin = pin
-        pcConnected = true
-        pcHeartbeatHandler.removeCallbacks(pcHeartbeat)
-        pcHeartbeatHandler.postDelayed(pcHeartbeat, 500)
+        pcConnected = false
         pcExecutor.execute {
             try {
-                if (pcSocket == null || pcSocket?.isClosed == true) {
-                    pcSocket = DatagramSocket()
-                }
+                if (pcSocket == null || pcSocket?.isClosed == true) pcSocket = DatagramSocket()
+                pcSocket?.soTimeout = 3000
                 sendPcPacket(
                     JSONObject()
                         .put("type", "hello")
                         .put("app", "PSP BT Gamepad")
                         .put("pin", pin)
+                        .put("token", pin)
                         .toString(),
                     address
                 )
+                val buffer = ByteArray(1024)
+                val response = DatagramPacket(buffer, buffer.size)
+                pcSocket?.receive(response)
+                if (response.address != address || response.port != pcPort) {
+                    throw IllegalStateException("Received a response from an unexpected device")
+                }
+                val acknowledgement = JSONObject(String(response.data, 0, response.length, Charsets.UTF_8))
+                if (acknowledgement.optString("type") != "hello_ack") {
+                    throw IllegalStateException("Windows companion did not confirm the connection")
+                }
+                pcSocket?.soTimeout = 0
+                pcConnected = true
+                runOnUiThread {
+                    pcHeartbeatHandler.removeCallbacks(pcHeartbeat)
+                    pcHeartbeatHandler.postDelayed(pcHeartbeat, 500)
+                    showControllerScreen()
+                    Toast.makeText(this@MainActivity, "Connected to Windows companion", Toast.LENGTH_SHORT).show()
+                }
             } catch (error: Exception) {
                 pcConnected = false
-                pcHeartbeatHandler.removeCallbacks(pcHeartbeat)
+                pcSocket?.close()
+                pcSocket = null
                 runOnUiThread {
-                    findViewById<Button>(R.id.btnConnectPc).text = "Connect to PC"
                     Toast.makeText(
                         this@MainActivity,
-                        "Could not send to laptop: ${error.message}",
+                        "Connection failed: no response from the Windows companion.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
             }
         }
-
-        findViewById<Button>(R.id.btnConnectPc).text = "Disconnect PC"
-        Toast.makeText(this, "Sending to $ipText:$pcPort", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Connecting to $ipText:$pcPort…", Toast.LENGTH_SHORT).show()
     }
 
     private fun disconnectPc() {
@@ -485,6 +661,7 @@ class MainActivity : AppCompatActivity() {
                             .put("x", 0)
                             .put("y", 0)
                             .put("pin", pin)
+                        .put("token", pin)
                             .toString(),
                         address
                     )
@@ -496,7 +673,8 @@ class MainActivity : AppCompatActivity() {
                 pcSocket = null
             }
         }
-        findViewById<Button>(R.id.btnConnectPc).text = "Connect to PC"
+        pcConnected = false
+        showConnectionScreen()
         Toast.makeText(this, "PC connection stopped", Toast.LENGTH_SHORT).show()
     }
 
@@ -510,6 +688,7 @@ class MainActivity : AppCompatActivity() {
             .put("x", analogX.toInt())
             .put("y", analogY.toInt())
             .put("pin", pin)
+                        .put("token", pin)
             .toString()
 
         pcExecutor.execute {
@@ -522,7 +701,7 @@ class MainActivity : AppCompatActivity() {
                 pcConnected = false
                 pcHeartbeatHandler.removeCallbacks(pcHeartbeat)
                 runOnUiThread {
-                    findViewById<Button>(R.id.btnConnectPc).text = "Connect to PC"
+                    showConnectionScreen()
                     Toast.makeText(
                         this@MainActivity,
                         "PC send failed: ${error.message}",
