@@ -81,6 +81,12 @@ def run_receiver(pairing_token, expires_at, on_status=None, stop_event=None):
                     if active_client is None or active_client == client_ip:
                         active_client = client_ip
                         last_packet_at = time.monotonic()
+                        acknowledgement = json.dumps({
+                            "type": "hello_ack",
+                            "app": "PSP BT Gamepad",
+                            "status": "connected",
+                        }).encode("utf-8")
+                        sock.sendto(acknowledgement, client)
                         _notify(on_status, f"Phone connected: {client_ip}")
                     continue
 
