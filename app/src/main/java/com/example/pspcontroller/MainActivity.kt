@@ -9,10 +9,15 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.graphics.Color
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.EditText
 import android.widget.Toast
 import android.widget.TextView
@@ -102,22 +107,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-        disableChildClipping(findViewById(android.R.id.content))
-
         requestBluetoothPermissions()
-        setupButtons()
-        setupLayoutEditor()
-        restoreControlLayout()
+        showConnectionScreen()
+    }
 
-        findViewById<Button>(R.id.btnConnect).setOnClickListener {
-            initBluetoothHid()
-            val discoverableIntent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).apply {
-                putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300)
-            }
-            startActivity(discoverableIntent)
-        }
-
+    private fun showConnectionScreen() {
+        setContentView(R.layout.activity_connection)
         findViewById<Button>(R.id.btnScanPc).setOnClickListener {
             val options = ScanOptions().apply {
                 setDesiredBarcodeFormats(ScanOptions.QR_CODE)
@@ -127,14 +122,131 @@ class MainActivity : AppCompatActivity() {
             }
             qrScanLauncher.launch(options)
         }
-
-        findViewById<Button>(R.id.btnConnectPc).setOnClickListener {
-            if (pcConnected) {
-                disconnectPc()
-            } else {
-                connectPc()
+        findViewById<Button>(R.id.btnConnectPc).setOnClickListener { connectPc() }
+        findViewById<Button>(R.id.btnBluetoothMode).setOnClickListener {
+            initBluetoothHid()
+            val discoverableIntent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).apply {
+                putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300)
             }
+            startActivity(discoverableIntent)
         }
+    }
+
+    private fun showControllerScreen() {
+        setContentView(R.layout.activity_main)
+        disableChildClipping(findViewById(android.R.id.content))
+        findViewById<View>(R.id.connectionPanel).visibility = View.GONE
+        setupButtons()
+        setupLayoutEditor()
+        restoreControlLayout()
+    }
+
+    private fun openSettingsScreen() {
+        isLayoutEditing = false
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(8, 15, 29))
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 20, 22, 24)
+        }
+        scroll.addView(page)
+        page.addView(Button(this).apply {
+            text = "‹  BACK TO CONTROLLER"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(25, 45, 70))
+            setOnClickListener { showControllerScreen() }
+        }, LinearLayout.LayoutParams(-1, 52))
+        page.addView(TextView(this).apply {
+            text = "Controller settings"
+            textSize = 25f
+            setTextColor(Color.WHITE)
+            setPadding(0, 22, 0, 4)
+        })
+        page.addView(TextView(this).apply {
+            text = "Move, resize, or hide the controls you do not use."
+            textSize = 14f
+            setTextColor(Color.rgb(160, 179, 205))
+            setPadding(0, 0, 0, 18)
+        })
+        page.addView(Button(this).apply {
+            text = "ARRANGE POSITIONS ON GAMEPAD"
+            setTextColor(Color.rgb(5, 18, 34))
+            setBackgroundColor(Color.rgb(48, 202, 229))
+            setOnClickListener {
+                showControllerScreen()
+                isLayoutEditing = true
+                selectedControl = null
+                findViewById<Button>(R.id.btnEditLayout).visibility = View.GONE
+                findViewById<View>(R.id.layoutEditorPanel).visibility = View.VISIBLE
+                updateSelectedControlLabel()
+            }
+        }, LinearLayout.LayoutParams(-1, 54).apply { bottomMargin = 16 })
+        page.addView(Button(this).apply {
+            text = "RESET ALL CONTROLS"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(36, 51, 73))
+            setOnClickListener { resetControlLayout(); openSettingsScreen() }
+        }, LinearLayout.LayoutParams(-1, 48).apply { bottomMargin = 16 })
+        page.addView(TextView(this).apply {
+            text = "VISIBLE BUTTONS"
+            textSize = 12f
+            setTextColor(Color.rgb(48, 202, 229))
+        })
+        val controls = listOf(
+            R.id.btnCross to "Cross (X)", R.id.btnCircle to "Circle (O)",
+            R.id.btnTriangle to "Triangle", R.id.btnSquare to "Square",
+            R.id.btnUp to "D-pad up", R.id.btnDown to "D-pad down",
+            R.id.btnLeft to "D-pad left", R.id.btnRight to "D-pad right",
+            R.id.analogStick to "Analog stick", R.id.btnL to "L shoulder",
+            R.id.btnR to "R shoulder", R.id.btnSelect to "Select", R.id.btnStart to "Start"
+        )
+        controls.forEach { pair ->
+            val id = pair.first
+            val label = pair.second
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(12, 4, 8, 4)
+                setBackgroundColor(Color.rgb(17, 29, 47))
+            }
+            row.addView(CheckBox(this).apply {
+                text = label
+                textSize = 14f
+                setTextColor(Color.WHITE)
+                isChecked = layoutPrefs.getBoolean(id.toString() + "_visible", true)
+                setOnCheckedChangeListener { _, checked ->
+                    layoutPrefs.edit().putBoolean(id.toString() + "_visible", checked).apply()
+                }
+            }, LinearLayout.LayoutParams(0, 48, 1f))
+            row.addView(Button(this).apply {
+                text = "−"
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.rgb(37, 57, 83))
+                setOnClickListener { changeStoredScale(id, -0.1f) }
+            }, LinearLayout.LayoutParams(44, 42))
+            row.addView(Button(this).apply {
+                text = "+"
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.rgb(37, 57, 83))
+                setOnClickListener { changeStoredScale(id, 0.1f) }
+            }, LinearLayout.LayoutParams(44, 42))
+            page.addView(row, LinearLayout.LayoutParams(-1, 58).apply { bottomMargin = 5 })
+        }
+        page.addView(Button(this).apply {
+            text = "DISCONNECT FROM WINDOWS PC"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(125, 43, 58))
+            setOnClickListener { disconnectPc() }
+        }, LinearLayout.LayoutParams(-1, 50).apply { topMargin = 20 })
+        setContentView(scroll)
+    }
+
+    private fun changeStoredScale(viewId: Int, change: Float) {
+        val key = viewId.toString() + "_scale"
+        val current = layoutPrefs.getFloat(key, 1f)
+        layoutPrefs.edit().putFloat(key, (current + change).coerceIn(0.6f, 1.8f)).apply()
     }
 
     private fun requestBluetoothPermissions() {
