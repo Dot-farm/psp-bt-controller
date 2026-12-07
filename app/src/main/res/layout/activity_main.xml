@@ -167,7 +167,7 @@
         android:columnCount="3"
         android:rowCount="3">
 
-        <Space android:layout_width="54dp" android:layout_height="54dp" />
+        <Space android:layout_width="60dp" android:layout_height="60dp" />
         <Button android:id="@+id/btnUp" android:layout_width="54dp" android:layout_height="54dp" android:text="▲" android:textSize="19sp" android:textColor="#EAF0F8" android:background="@drawable/control_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
         <Space android:layout_width="54dp" android:layout_height="54dp" />
 
