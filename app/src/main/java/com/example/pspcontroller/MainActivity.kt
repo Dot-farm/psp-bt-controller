@@ -307,6 +307,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (state == BluetoothProfile.STATE_CONNECTED) {
                     hostDevice = device
+                    showControllerScreen()
                     Toast.makeText(
                         this@MainActivity,
                         "Connected to ${device.name}",
