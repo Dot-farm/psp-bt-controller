@@ -61,7 +61,7 @@ The old manual IP / PIN fields remain available as a fallback for the terminal r
 | Bluetooth HID mode | Implemented where Android device support is available |
 | PPSSPP testing | User has reported testing the earlier Wi-Fi prototype with PPSSPP; the new QR flow still needs end-to-end testing |
 
-The Windows app is currently a Python/Tkinter desktop window. It is not yet packaged as a standalone installer or executable, so Python and the project requirements must be installed first.
+The Windows companion now has a GitHub Actions packaging workflow that produces a Windows setup executable and a separate portable ZIP. Download them from the latest successful **Build Windows Desktop Installer** run on the `feature/windows-installer` branch. The installer/portable packages are still test builds; QR pairing, the virtual driver and PPSSPP input must be tested on the target PC.
 
 A successful GitHub Actions build confirms compilation and Python syntax checks. It does not prove that QR scanning, local network routing, the virtual driver or every game works on every device.
 
@@ -341,7 +341,7 @@ These checks do not replace end-to-end testing on the actual Android phone, Wind
 The first QR pairing implementation is in place. The next work should focus on reliability and distribution:
 
 - Test the full QR scan and connection flow on the actual Android phone and Windows PC.
-- Package the Windows companion as a standalone `.exe` so users do not need to install Python manually.
+- Complete end-to-end testing of the Windows installer and portable package on the target PC, including Defender review and the ViGEmBus dependency.
 - Improve network selection and explain when the phone and PC are on isolated Wi-Fi networks.
 - Add clearer reconnect feedback and a more robust connected-device indicator.
 - Evaluate a maintained virtual gamepad driver alternative to the retired ViGEmBus project.
