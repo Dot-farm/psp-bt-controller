@@ -487,16 +487,16 @@ class MainActivity : AppCompatActivity() {
     private fun resetControlLayout() {
         layoutPrefs.edit().clear().apply()
         customizableControlIds.forEach { id ->
-            findViewById<View>(id).apply {
-                translationX = 0f
-                translationY = 0f
-                scaleX = 1f
-                scaleY = 1f
-                visibility = View.VISIBLE
+            val control = findViewById<View>(id)
+            if (control != null) {
+                control.translationX = 0f
+                control.translationY = 0f
+                control.scaleX = 1f
+                control.scaleY = 1f
+                control.visibility = View.VISIBLE
             }
         }
         selectedControl = null
-        updateSelectedControlLabel()
         Toast.makeText(this, "Controller layout restored to default", Toast.LENGTH_SHORT).show()
     }
 
