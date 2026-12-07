@@ -223,7 +223,7 @@ The terminal PIN expires after 15 minutes. Restart the receiver to create a new 
 - The receiver accepts one active phone at a time.
 - After 1.5 seconds without a valid state packet, the receiver resets the virtual controller and releases all controls.
 
-## Windows build downloads
+## 10. Windows build downloads
 
 The Windows Actions workflow publishes two separate test packages:
 
@@ -234,7 +234,7 @@ To download either package, open the repository's **Actions** tab, select the la
 
 The portable package avoids the separate Inno Setup installer wrapper, but it still contains a PyInstaller-built executable and may be treated differently by security software. A successful CI build or checksum confirms package integrity, not that an antivirus product has approved it. Do not disable antivirus protection or restore a blocked file to run it.
 
-## 10. Developer checks
+## 11. Developer checks
 
 Run these commands from the windows-companion directory.
 
