@@ -5,6 +5,8 @@ Displays a QR code for the Android app and runs the virtual gamepad receiver.
 """
 
 import json
+import os
+import sys
 import secrets
 import socket
 import threading
@@ -13,16 +15,17 @@ import tkinter as tk
 from datetime import datetime
 
 import qrcode
-from PIL import ImageTk
+from PIL import Image, ImageTk
 
 from receiver import PORT, run_receiver
 
-DARK = "#0B1220"
-PANEL = "#121E30"
-TEXT = "#F2F5FA"
-MUTED = "#9AAAC0"
-ACCENT = "#73D8C5"
-BUTTON = "#1E314A"
+DARK = "#050D1E"
+PANEL = "#0D1B32"
+TEXT = "#F4F8FF"
+MUTED = "#A8B8D0"
+ACCENT = "#35D5EB"
+BUTTON = "#1B3150"
+VIOLET = "#8B5CF6"
 
 
 def get_local_ipv4():
@@ -43,24 +46,39 @@ class CompanionWindow:
     def __init__(self, root):
         self.root = root
         self.root.title("PSP BT Gamepad — Windows Companion")
-        self.root.geometry("760x540")
-        self.root.minsize(700, 500)
+        self.root.geometry("920x620")
+        self.root.minsize(820, 560)
         self.root.configure(bg=DARK)
+        asset_root = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        logo_path = os.path.join(asset_root, "assets", "psp_bt_gamepad.png")
+        try:
+            self.root.iconbitmap(os.path.join(asset_root, "assets", "psp_bt_gamepad.ico"))
+        except Exception:
+            pass
         self.stop_event = None
         self.receiver_thread = None
         self.qr_photo = None
         self.session_token = None
 
         header = tk.Frame(root, bg=DARK)
-        header.pack(fill="x", padx=28, pady=(22, 8))
-        tk.Label(header, text="PSP BT GAMEPAD", bg=DARK, fg=TEXT,
-                 font=("Segoe UI", 19, "bold")).pack(anchor="w")
-        tk.Label(header, text="WINDOWS COMPANION", bg=DARK, fg=ACCENT,
-                 font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(2, 0))
+        header.pack(fill="x", padx=30, pady=(22, 8))
+        try:
+            self.logo_photo = ImageTk.PhotoImage(Image.open(logo_path).convert("RGBA").resize((64, 64)))
+            tk.Label(header, image=self.logo_photo, bg=DARK).pack(side="left", padx=(0, 16))
+        except Exception:
+            self.logo_photo = None
+        brand = tk.Frame(header, bg=DARK)
+        brand.pack(side="left", fill="y")
+        tk.Label(brand, text="PSP BT GAMEPAD", bg=DARK, fg=TEXT,
+                 font=("Segoe UI", 21, "bold")).pack(anchor="w")
+        tk.Label(brand, text="PLAY  •  CONNECT  •  ENJOY", bg=DARK, fg=ACCENT,
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(3, 0))
+        tk.Label(header, text="WINDOWS COMPANION", bg=DARK, fg=MUTED,
+                 font=("Segoe UI", 9, "bold")).pack(side="right", anchor="center")
 
         body = tk.Frame(root, bg=DARK)
         body.pack(fill="both", expand=True, padx=28, pady=16)
-        qr_panel = tk.Frame(body, bg=PANEL, padx=20, pady=18)
+        qr_panel = tk.Frame(body, bg=PANEL, padx=22, pady=20, highlightthickness=1, highlightbackground="#24466B")
         qr_panel.pack(side="left", fill="y")
         tk.Label(qr_panel, text="SCAN TO CONNECT", bg=PANEL, fg=TEXT,
                  font=("Segoe UI", 11, "bold")).pack(pady=(0, 12))
@@ -77,7 +95,7 @@ class CompanionWindow:
         info = tk.Frame(body, bg=DARK)
         info.pack(side="left", fill="both", expand=True, padx=(24, 0))
         tk.Label(info, text="Connect your phone", bg=DARK, fg=TEXT,
-                 font=("Segoe UI", 16, "bold")).pack(anchor="w", pady=(8, 8))
+                 font=("Segoe UI", 19, "bold")).pack(anchor="w", pady=(8, 12))
         instructions = (
             "1. Connect the phone and PC to the same trusted Wi-Fi network.\n\n"
             "2. Click Start Session. This window creates a temporary QR code.\n\n"
@@ -86,7 +104,7 @@ class CompanionWindow:
             "5. Keep this window open while playing. Open PPSSPP and select the virtual Xbox controller."
         )
         tk.Label(info, text=instructions, bg=DARK, fg=MUTED,
-                 font=("Segoe UI", 10), justify="left", wraplength=330).pack(anchor="w")
+                 font=("Segoe UI", 11), justify="left", wraplength=360).pack(anchor="w")
 
         controls = tk.Frame(info, bg=DARK)
         controls.pack(anchor="w", pady=(24, 10))
@@ -112,7 +130,7 @@ class CompanionWindow:
             font=("Segoe UI", 10, "bold"), wraplength=330, justify="left")
         self.status_label.pack(anchor="w", pady=(8, 0))
 
-        tk.Label(root, text="Prototype • Local network only • QR sessions expire after 15 minutes",
+        tk.Label(root, text="Local network only  •  QR sessions expire after 15 minutes",
                  bg=DARK, fg="#66778E", font=("Segoe UI", 8)).pack(side="bottom", pady=(0, 16))
         self.root.protocol("WM_DELETE_WINDOW", self.close_window)
 
