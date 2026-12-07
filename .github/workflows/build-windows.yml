@@ -6,6 +6,11 @@ on:
     paths:
       - "windows-companion/**"
       - ".github/workflows/build-windows.yml"
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "windows-companion/**"
+      - ".github/workflows/build-windows.yml"
   workflow_dispatch:
 
 permissions:
