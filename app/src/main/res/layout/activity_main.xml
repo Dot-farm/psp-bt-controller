@@ -256,7 +256,7 @@
         android:layout_centerHorizontal="true"
         android:layout_marginBottom="48dp"
         android:background="@drawable/control_button"
-        android:text="EDIT LAYOUT"
+        android:text="SETTINGS"
         android:textColor="#EAF0F8"
         android:textSize="9sp"
         android:textStyle="bold"
