@@ -632,7 +632,7 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     Toast.makeText(
                         this@MainActivity,
-                        "Connection failed: \${error.message ?: "No response from Windows companion"}",
+                        "Connection failed: no response from the Windows companion.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
