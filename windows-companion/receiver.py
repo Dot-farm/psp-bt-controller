@@ -45,23 +45,18 @@ def run_receiver(pairing_token, expires_at, on_status=None, stop_event=None):
 
     gamepad = None
     sock = None
+    final_status = "Receiver stopped."
     try:
         try:
             import vgamepad as vg
         except ImportError:
-            _notify(
-                on_status,
-                "vgamepad is missing. Install the Windows companion requirements, then restart."
-            )
+            final_status = "vgamepad is missing. Install the Windows companion requirements, then restart."
             return
 
         try:
             gamepad = vg.VX360Gamepad()
         except Exception:
-            _notify(
-                on_status,
-                "Virtual controller could not start. Check that a compatible ViGEmBus driver is installed."
-            )
+            final_status = "Virtual controller could not start. Check that a compatible ViGEmBus driver is installed."
             return
 
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -75,7 +70,7 @@ def run_receiver(pairing_token, expires_at, on_status=None, stop_event=None):
         while not stop_event.is_set():
             if time.time() >= expires_at:
                 gamepad.reset()
-                _notify(on_status, "Pairing session expired. Create a new QR code.")
+                final_status = "Pairing session expired. Create a new QR code."
                 break
 
             try:
@@ -137,15 +132,18 @@ def run_receiver(pairing_token, expires_at, on_status=None, stop_event=None):
                 _notify(on_status, "Ignored an invalid controller packet.")
 
     except OSError as error:
-        _notify(on_status, f"Receiver could not start: {error}")
+        final_status = f"Receiver could not start: {error}"
     except Exception as error:
-        _notify(on_status, f"Controller receiver error: {error}")
+        final_status = f"Controller receiver error: {error}"
     finally:
         if gamepad:
-            gamepad.reset()
+            try:
+                gamepad.reset()
+            except Exception:
+                pass
         if sock:
             sock.close()
-        _notify(on_status, "Receiver stopped.")
+        _notify(on_status, final_status)
 
 
 def main():
