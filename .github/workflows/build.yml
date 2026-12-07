@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ "main", "feature/windows-companion", "feature/qr-pairing-desktop" ]
+    branches: [ "main", "feature/windows-companion", "feature/qr-pairing-desktop", "feature/ui-redesign-custom-layout" ]
   workflow_dispatch:
 
 jobs:
