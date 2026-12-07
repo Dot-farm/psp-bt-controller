@@ -14,7 +14,7 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out source
         uses: actions/checkout@v5
@@ -31,12 +31,22 @@ jobs:
           python -m pip --disable-pip-version-check --no-input install --retries 2 --timeout 30 -r windows-companion/requirements.txt
           python -m pip --disable-pip-version-check --no-input install --retries 2 --timeout 30 -r windows-companion/requirements-build.txt
 
+      - name: Check Python source
+        run: python -m py_compile windows-companion/receiver.py windows-companion/desktop_app.py windows-companion/create_brand_assets.py
+
       - name: Generate app branding assets
         run: python windows-companion/create_brand_assets.py
 
       - name: Package desktop application
         run: |
-          pyinstaller --noconfirm --clean --windowed --onedir --name PSP-BT-Gamepad --distpath dist --workpath build/pyinstaller --icon windows-companion/assets/psp_bt_gamepad.ico --add-data "windows-companion/assets;assets" --collect-all vgamepad --collect-all qrcode --collect-all PIL windows-companion/desktop_app.py
+          pyinstaller --noconfirm --clean --windowed --onedir --noupx --name PSP-BT-Gamepad --distpath dist --workpath build/pyinstaller --icon windows-companion/assets/psp_bt_gamepad.ico --add-data "windows-companion/assets;assets" --collect-all vgamepad --collect-all qrcode --collect-all PIL windows-companion/desktop_app.py
+          if (!(Test-Path "dist/PSP-BT-Gamepad/PSP-BT-Gamepad.exe")) { throw "Packaged desktop executable was not created." }
+
+      - name: Create portable package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path Output | Out-Null
+          Compress-Archive -Path "dist/PSP-BT-Gamepad" -DestinationPath "Output/PSP-BT-Gamepad-Portable.zip" -CompressionLevel Optimal -Force
 
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
@@ -45,10 +55,33 @@ jobs:
         shell: cmd
         run: '"C:\Program Files (x86)\\Inno Setup 6\ISCC.exe" /DMyAppVersion=0.1.%GITHUB_RUN_NUMBER% windows-companion\installer.iss'
 
+      - name: Create SHA-256 checksums
+        shell: pwsh
+        run: |
+          $files = @("Output/PSP-BT-Gamepad-Setup.exe", "Output/PSP-BT-Gamepad-Portable.zip")
+          foreach ($file in $files) {
+            if (!(Test-Path $file)) { throw "Expected package missing: $file" }
+          }
+          Get-FileHash $files -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } |
+            Set-Content "Output/SHA256SUMS.txt" -Encoding ascii
+
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
           name: PSP-BT-Gamepad-Windows-Installer
-          path: Output/PSP-BT-Gamepad-Setup.exe
+          path: |
+            Output/PSP-BT-Gamepad-Setup.exe
+            Output/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload portable Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: PSP-BT-Gamepad-Windows-Portable
+          path: |
+            Output/PSP-BT-Gamepad-Portable.zip
+            Output/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
