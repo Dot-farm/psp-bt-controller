@@ -34,7 +34,7 @@
             android:textSize="11sp"
             android:letterSpacing="0.16" />
         <LinearLayout
-            android:layout_width="min(420dp, 100%)"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:padding="18dp"
