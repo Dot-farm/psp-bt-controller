@@ -19,7 +19,7 @@ OutputBaseFilename=PSP-BT-Gamepad-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-SetupIconFile=..\\windows-companion\\assets\\psp_bt_gamepad.ico
+SetupIconFile=..\windows-companion\assets\psp_bt_gamepad.ico
 PrivilegesRequired=lowest
 UninstallDisplayIcon={app}\{#MyAppExeName}
 ArchitecturesAllowed=x64
@@ -35,8 +35,8 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Source: "..\dist\PSP-BT-Gamepad\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\PSP BT Gamepad"; Filename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\PSP BT Gamepad"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{group}\PSP BT Gamepad"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
+Name: "{autodesktop}\PSP BT Gamepad"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch PSP BT Gamepad"; Flags: postinstall nowait skipifsilent
