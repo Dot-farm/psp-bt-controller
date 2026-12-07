@@ -408,24 +408,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupLayoutEditor() {
-        findViewById<Button>(R.id.btnEditLayout).setOnClickListener {
-            isLayoutEditing = true
-            selectedControl = null
-            findViewById<Button>(R.id.btnEditLayout).visibility = View.GONE
-            findViewById<View>(R.id.layoutEditorPanel).visibility = View.VISIBLE
-            updateSelectedControlLabel()
-            Toast.makeText(
-                this,
-                "Drag controls to move them. Select one, then use − / + to resize.",
-                Toast.LENGTH_LONG
-            ).show()
+        findViewById<Button>(R.id.btnEditLayout).apply {
+            text = "SETTINGS"
+            setOnClickListener { openSettingsScreen() }
         }
 
         findViewById<Button>(R.id.btnDoneLayout).setOnClickListener {
             isLayoutEditing = false
             selectedControl = null
-            findViewById<View>(R.id.layoutEditorPanel).visibility = View.GONE
-            findViewById<Button>(R.id.btnEditLayout).visibility = View.VISIBLE
+            openSettingsScreen()
         }
 
         findViewById<Button>(R.id.btnSizeDown).setOnClickListener {
@@ -489,6 +480,7 @@ class MainActivity : AppCompatActivity() {
             val scale = layoutPrefs.getFloat("${id}_scale", 1f).coerceIn(0.6f, 1.8f)
             view.scaleX = scale
             view.scaleY = scale
+            view.visibility = if (layoutPrefs.getBoolean(id.toString() + "_visible", true)) View.VISIBLE else View.GONE
         }
     }
 
@@ -500,6 +492,7 @@ class MainActivity : AppCompatActivity() {
                 translationY = 0f
                 scaleX = 1f
                 scaleY = 1f
+                visibility = View.VISIBLE
             }
         }
         selectedControl = null
@@ -602,14 +595,11 @@ class MainActivity : AppCompatActivity() {
 
         pcAddress = address
         pcPin = pin
-        pcConnected = true
-        pcHeartbeatHandler.removeCallbacks(pcHeartbeat)
-        pcHeartbeatHandler.postDelayed(pcHeartbeat, 500)
+        pcConnected = false
         pcExecutor.execute {
             try {
-                if (pcSocket == null || pcSocket?.isClosed == true) {
-                    pcSocket = DatagramSocket()
-                }
+                if (pcSocket == null || pcSocket?.isClosed == true) pcSocket = DatagramSocket()
+                pcSocket?.soTimeout = 3000
                 sendPcPacket(
                     JSONObject()
                         .put("type", "hello")
@@ -619,22 +609,35 @@ class MainActivity : AppCompatActivity() {
                         .toString(),
                     address
                 )
+                val buffer = ByteArray(1024)
+                val response = DatagramPacket(buffer, buffer.size)
+                pcSocket?.receive(response)
+                val acknowledgement = JSONObject(String(response.data, 0, response.length, Charsets.UTF_8))
+                if (acknowledgement.optString("type") != "hello_ack") {
+                    throw IllegalStateException("Windows companion did not confirm the connection")
+                }
+                pcSocket?.soTimeout = 0
+                pcConnected = true
+                runOnUiThread {
+                    pcHeartbeatHandler.removeCallbacks(pcHeartbeat)
+                    pcHeartbeatHandler.postDelayed(pcHeartbeat, 500)
+                    showControllerScreen()
+                    Toast.makeText(this@MainActivity, "Connected to Windows companion", Toast.LENGTH_SHORT).show()
+                }
             } catch (error: Exception) {
                 pcConnected = false
-                pcHeartbeatHandler.removeCallbacks(pcHeartbeat)
+                pcSocket?.close()
+                pcSocket = null
                 runOnUiThread {
-                    findViewById<Button>(R.id.btnConnectPc).text = "Connect to PC"
                     Toast.makeText(
                         this@MainActivity,
-                        "Could not send to laptop: ${error.message}",
+                        "Connection failed: \${error.message ?: "No response from Windows companion"}",
                         Toast.LENGTH_LONG
                     ).show()
                 }
             }
         }
-
-        findViewById<Button>(R.id.btnConnectPc).text = "Disconnect PC"
-        Toast.makeText(this, "Sending to $ipText:$pcPort", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Connecting to $ipText:$pcPort…", Toast.LENGTH_SHORT).show()
     }
 
     private fun disconnectPc() {
@@ -666,7 +669,8 @@ class MainActivity : AppCompatActivity() {
                 pcSocket = null
             }
         }
-        findViewById<Button>(R.id.btnConnectPc).text = "Connect to PC"
+        pcConnected = false
+        showConnectionScreen()
         Toast.makeText(this, "PC connection stopped", Toast.LENGTH_SHORT).show()
     }
 
@@ -693,7 +697,7 @@ class MainActivity : AppCompatActivity() {
                 pcConnected = false
                 pcHeartbeatHandler.removeCallbacks(pcHeartbeat)
                 runOnUiThread {
-                    findViewById<Button>(R.id.btnConnectPc).text = "Connect to PC"
+                    showConnectionScreen()
                     Toast.makeText(
                         this@MainActivity,
                         "PC send failed: ${error.message}",
