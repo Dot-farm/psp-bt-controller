@@ -235,7 +235,7 @@
         android:rowCount="3">
 
         <Space android:layout_width="68dp" android:layout_height="68dp" />
-        <Button android:id="@+id/btnTriangle" android:layout_width="60dp" android:layout_height="60dp" android:text="△" android:textSize="24sp" android:textColor="#71D8C5" android:background="@drawable/action_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
+        <Button android:id="@+id/btnTriangle" android:layout_width="60dp" android:layout_height="60dp" android:layout_margin="4dp" android:text="△" android:textSize="24sp" android:textColor="#71D8C5" android:background="@drawable/action_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
         <Space android:layout_width="60dp" android:layout_height="60dp" />
 
         <Button android:id="@+id/btnSquare" android:layout_width="60dp" android:layout_height="60dp" android:text="□" android:textSize="24sp" android:textColor="#C19BFF" android:background="@drawable/action_button" android:minHeight="0dp" android:minWidth="0dp" android:stateListAnimator="@null" />
