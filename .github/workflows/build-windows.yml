@@ -2,7 +2,7 @@ name: Build Windows Desktop Installer
 
 on:
   push:
-    branches: [ "feature/windows-installer" ]
+    branches: [ "feature/windows-installer", "feature/ui-redesign-custom-layout" ]
     paths:
       - "windows-companion/**"
       - ".github/workflows/build-windows.yml"
@@ -31,9 +31,12 @@ jobs:
           python -m pip --disable-pip-version-check --no-input install --retries 2 --timeout 30 -r windows-companion/requirements.txt
           python -m pip --disable-pip-version-check --no-input install --retries 2 --timeout 30 -r windows-companion/requirements-build.txt
 
+      - name: Generate app branding assets
+        run: python windows-companion/create_brand_assets.py
+
       - name: Package desktop application
         run: |
-          pyinstaller --noconfirm --clean --windowed --onedir --name PSP-BT-Gamepad --distpath dist --workpath build/pyinstaller --collect-all vgamepad --collect-all qrcode --collect-all PIL windows-companion/desktop_app.py
+          pyinstaller --noconfirm --clean --windowed --onedir --name PSP-BT-Gamepad --distpath dist --workpath build/pyinstaller --icon windows-companion/assets/psp_bt_gamepad.ico --add-data "windows-companion/assets;assets" --collect-all vgamepad --collect-all qrcode --collect-all PIL windows-companion/desktop_app.py
 
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
