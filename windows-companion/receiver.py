@@ -40,15 +40,30 @@ def _notify(callback, message):
 
 def run_receiver(pairing_token, expires_at, on_status=None, stop_event=None):
     """Run the UDP receiver until stopped or its QR pairing session expires."""
-    import vgamepad as vg
-
     if stop_event is None:
         stop_event = threading.Event()
 
     gamepad = None
     sock = None
     try:
-        gamepad = vg.VX360Gamepad()
+        try:
+            import vgamepad as vg
+        except ImportError:
+            _notify(
+                on_status,
+                "vgamepad is missing. Install the Windows companion requirements, then restart."
+            )
+            return
+
+        try:
+            gamepad = vg.VX360Gamepad()
+        except Exception:
+            _notify(
+                on_status,
+                "Virtual controller could not start. Check that a compatible ViGEmBus driver is installed."
+            )
+            return
+
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.bind((HOST, PORT))
         sock.settimeout(0.25)
@@ -59,8 +74,7 @@ def run_receiver(pairing_token, expires_at, on_status=None, stop_event=None):
 
         while not stop_event.is_set():
             if time.time() >= expires_at:
-                if gamepad:
-                    gamepad.reset()
+                gamepad.reset()
                 _notify(on_status, "Pairing session expired. Create a new QR code.")
                 break
 
