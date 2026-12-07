@@ -223,6 +223,17 @@ The terminal PIN expires after 15 minutes. Restart the receiver to create a new 
 - The receiver accepts one active phone at a time.
 - After 1.5 seconds without a valid state packet, the receiver resets the virtual controller and releases all controls.
 
+## Windows build downloads
+
+The Windows Actions workflow publishes two separate test packages:
+
+- **PSP-BT-Gamepad-Windows-Installer** — the setup executable and SHA-256 checksum file.
+- **PSP-BT-Gamepad-Windows-Portable** — a ZIP containing the standalone desktop app folder. Extract the ZIP, then open `PSP-BT-Gamepad.exe`.
+
+To download either package, open the repository's **Actions** tab, select the latest successful **Build Windows Desktop Installer** run for `feature/windows-installer`, and download the matching artifact.
+
+The portable package avoids the separate Inno Setup installer wrapper, but it still contains a PyInstaller-built executable and may be treated differently by security software. A successful CI build or checksum confirms package integrity, not that an antivirus product has approved it. Do not disable antivirus protection or restore a blocked file to run it.
+
 ## 10. Developer checks
 
 Run these commands from the windows-companion directory.
