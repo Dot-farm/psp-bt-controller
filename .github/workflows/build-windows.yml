@@ -1,0 +1,49 @@
+name: Build Windows Desktop Installer
+
+on:
+  push:
+    branches: [ "feature/windows-installer" ]
+    paths:
+      - "windows-companion/**"
+      - ".github/workflows/build-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install application and packaging dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r windows-companion/requirements.txt
+          python -m pip install -r windows-companion/requirements-build.txt
+
+      - name: Package desktop application
+        run: |
+          pyinstaller --noconfirm --clean --windowed --onedir --name PSP-BT-Gamepad --distpath dist --workpath build/pyinstaller --collect-all vgamepad --collect-all qrcode --collect-all PIL windows-companion/desktop_app.py
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build Windows installer
+        shell: cmd
+        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DMyAppVersion=0.1.%GITHUB_RUN_NUMBER% windows-companion\installer.iss'
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: PSP-BT-Gamepad-Windows-Installer
+          path: Output/PSP-BT-Gamepad-Setup.exe
+          if-no-files-found: error
+          retention-days: 30
